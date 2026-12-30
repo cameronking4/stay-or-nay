@@ -15,21 +15,43 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   const { id } = await params;
   const trip = isId(id) ? await getInvite((await getDb()).query, id) : null;
   const title = trip && trip.title !== 'New trip' ? trip.title : 'Where should we stay?';
-  const line = [trip && formatStay(trip.checkIn, trip.checkOut), trip?.homes && `${count(trip.homes, 'home')} to swipe`].filter(Boolean).join(' · ');
+  const line = [
+    trip && formatStay(trip.checkIn, trip.checkOut),
+    trip?.homes && `${count(trip.homes, 'home')} to swipe`,
+    trip && trip.members.length > 1 && `${trip.members.length} in the group`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const from = trip?.from ? `${trip.from} wants your vote` : 'Your vote counts';
-  const font = await googleSans(`Stay or Nay ${title}${line}${from}`);
+  const badge = 'Blind voting · No account';
+  const font = await googleSans(`Stay or Nay ${title}${line}${from}${badge}`);
 
   return new ImageResponse(
     <div style={{ width: '100%', height: '100%', display: 'flex', background: '#000', color: '#fafafa', padding: '64px 72px', fontFamily: 'Sans' }}>
       <div style={{ display: 'flex', flexDirection: 'column', flex: 1, paddingRight: 40 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16, fontSize: 34 }}>
-          <Mark size={44} />
-          Stay or Nay
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16, fontSize: 34 }}>
+            <Mark size={44} />
+            Stay or Nay
+          </div>
+          <div
+            style={{
+              display: 'flex',
+              fontSize: 22,
+              color: '#d4d4d8',
+              background: '#1a1a1d',
+              border: '1px solid #34343a',
+              borderRadius: 999,
+              padding: '10px 20px',
+            }}
+          >
+            {badge}
+          </div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', marginTop: 'auto' }}>
           <div style={{ fontSize: 36, color: '#ff8159' }}>{from}</div>
           <div style={{ fontSize: title.length > 26 ? 72 : 96, lineHeight: 1.04, letterSpacing: '-0.04em', marginTop: 14 }}>{title}</div>
-          {line && <div style={{ fontSize: 36, color: '#a8a8b0', marginTop: 22 }}>{line}</div>}
+          {line && <div style={{ fontSize: 34, color: '#a8a8b0', marginTop: 22 }}>{line}</div>}
         </div>
       </div>
       <div style={{ display: 'flex', position: 'relative', width: 330, height: 502 }}>

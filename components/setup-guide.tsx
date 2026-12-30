@@ -31,6 +31,8 @@ export function SetupGuide({ shortcutUrl }: { shortcutUrl: string | null }) {
     setOrigin(window.location.origin);
   }, []);
 
+  const host = origin.replace(/^https?:\/\//, '') || 'stay-or-nay.vercel.app';
+
   return (
     <div className="mx-auto min-h-dvh max-w-[600px] px-4 pt-[env(safe-area-inset-top)] pb-[calc(32px+env(safe-area-inset-bottom))]">
       <header className="-mr-2 flex h-[52px] items-center">
@@ -42,7 +44,27 @@ export function SetupGuide({ shortcutUrl }: { shortcutUrl: string | null }) {
       <main className="pt-3">
         <h1 className="text-[30px] tracking-[-0.035em] text-balance">Share straight from Airbnb</h1>
         <p className="mt-2 text-muted-foreground">Set this up once and any home is two taps from your list.</p>
-        <nav aria-label="Your device" className="mt-5 inline-flex rounded-full bg-muted p-[3px]">
+
+        <section aria-labelledby="swap-heading" className="mt-6 rounded-2xl border bg-card p-4">
+          <p className="text-xs font-semibold tracking-wide text-brand-ink uppercase">Works on every device, zero setup</p>
+          <h2 id="swap-heading" className="mt-1 text-lg font-semibold tracking-[-0.015em]">
+            Swap airbnb.com for our address
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            On any Airbnb listing, change the start of the URL in your browser and press enter. The listing and its dates come straight over.
+          </p>
+          <div className="mt-3 flex items-center gap-2">
+            <p className="min-w-0 flex-1 rounded-xl bg-muted px-3 py-2.5 text-sm wrap-anywhere">
+              <s className="text-faint">airbnb.com</s> <b className="text-foreground">{host}</b>/rooms/12345678
+            </p>
+            <Button size="sm" aria-label="Copy our address" onClick={() => copy(host, 'Address copied')}>
+              <Copy size={16} />
+            </Button>
+          </div>
+        </section>
+
+        <h2 className="mt-8 text-base font-semibold">Or send from your share sheet or browser</h2>
+        <nav aria-label="Your device" className="mt-3 inline-flex rounded-full bg-muted p-[3px]">
           {DEVICES.map(([id, label]) => (
             <button
               key={id}
@@ -168,36 +190,27 @@ function Computer({ origin }: { origin: string }) {
   useEffect(() => {
     if (origin) link.current?.setAttribute('href', bookmarklet(origin));
   }, [origin]);
-  const host = origin.replace(/^https?:\/\//, '');
   return (
-    <>
-      <Block title="A button in your bookmarks bar">
-        <Steps>
-          <li>
-            Drag this to your bookmarks bar.
-            <a
-              ref={link}
-              draggable
-              onClick={(event) => {
-                event.preventDefault();
-                toast('Drag it up to your bookmarks bar');
-              }}
-              className={cn(button({ variant: 'primary', size: 'md' }), 'mt-2.5 flex w-fit cursor-grab')}
-            >
-              <Bookmark size={17} /> Add to Stay or Nay
-            </a>
-          </li>
-          <li>On Airbnb, open a home and click it.</li>
-          <li>Click it on a wishlist or a search instead, and every home on the page comes along, up to 20.</li>
-        </Steps>
-      </Block>
-      <Block title="Or change the address">
-        <p className="text-muted-foreground">On any Airbnb home, swap the start of the address for ours and press enter.</p>
-        <p className="mt-3 rounded-xl bg-muted px-3 py-2.5 text-sm wrap-anywhere">
-          <s className="text-faint">airbnb.com</s> <b>{host || 'stay-or-nay'}</b>/rooms/12345678
-        </p>
-      </Block>
-    </>
+    <Block title="A button in your bookmarks bar">
+      <Steps>
+        <li>
+          Drag this to your bookmarks bar.
+          <a
+            ref={link}
+            draggable
+            onClick={(event) => {
+              event.preventDefault();
+              toast('Drag it up to your bookmarks bar');
+            }}
+            className={cn(button({ variant: 'primary', size: 'md' }), 'mt-2.5 flex w-fit cursor-grab')}
+          >
+            <Bookmark size={17} /> Add to Stay or Nay
+          </a>
+        </li>
+        <li>On Airbnb, open a home and click it.</li>
+        <li>Click it on a wishlist or a search instead, and every home on the page comes along, up to 20.</li>
+      </Steps>
+    </Block>
   );
 }
 

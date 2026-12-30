@@ -1,20 +1,31 @@
 'use client';
 
 import * as Dialog from '@radix-ui/react-dialog';
-import { ArrowUpRight, KeyRound } from 'lucide-react';
+import { ArrowUpRight, Download, KeyRound, Share } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { bookingUrl } from '@/lib/airbnb';
 import { confetti } from '@/lib/confetti';
+import { matchShareText, share, shareRecapCard, tripLink } from '@/lib/share';
 import { useBackToClose } from '@/lib/use-back-to-close';
 import { photo } from '@/lib/utils';
 import { STAR, type Home, type Trip } from '@/lib/types';
 import { Cover } from './home-bits';
-import { button } from './ui/button';
+import { Button, button } from './ui/button';
 import { HeartIcon, StarIcon } from './vote-icons';
 
-type Props = { home: Home; title: string; text: string; icon: ReactNode; next: string; trip: Trip; onClose: () => void };
+type Props = {
+  home: Home;
+  title: string;
+  text: string;
+  icon: ReactNode;
+  next: string;
+  trip: Trip;
+  settled: boolean;
+  demo?: boolean;
+  onClose: () => void;
+};
 
-function Celebration({ home, title, text, icon, next, trip, onClose }: Props) {
+function Celebration({ home, title, text, icon, next, trip, settled, demo, onClose }: Props) {
   const box = useRef<HTMLDivElement>(null);
   useBackToClose(onClose);
   useEffect(() => {
@@ -23,6 +34,7 @@ function Celebration({ home, title, text, icon, next, trip, onClose }: Props) {
     return () => clearTimeout(timer);
   }, []);
   const cover = home.photos[0];
+  const shareUrl = () => (demo ? `${window.location.origin}/demo` : tripLink(trip));
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
@@ -60,7 +72,15 @@ function Celebration({ home, title, text, icon, next, trip, onClose }: Props) {
           </p>
           <div className="rise mt-7 grid w-full max-w-80 gap-[9px]" style={{ animationDelay: '.56s' }}>
             <Dialog.Close className={button({ variant: 'light' })}>{next}</Dialog.Close>
-            {home.listingId && (
+            <div className="grid grid-cols-2 gap-[9px]">
+              <Button variant="glass" size="md" onClick={() => share(matchShareText(home, trip, settled), shareUrl())}>
+                <Share size={16} /> Share
+              </Button>
+              <Button variant="glass" size="md" onClick={() => shareRecapCard(home, trip, settled)}>
+                <Download size={16} /> Save card
+              </Button>
+            </div>
+            {home.listingId && !demo && (
               <a className={button({ variant: 'glass' })} href={bookingUrl(home.listingId, trip)} target="_blank" rel="noopener noreferrer">
                 Open on Airbnb <ArrowUpRight size={18} />
               </a>
@@ -72,7 +92,7 @@ function Celebration({ home, title, text, icon, next, trip, onClose }: Props) {
   );
 }
 
-export function MatchPop({ home, trip, next, onClose }: { home: Home; trip: Trip; next: string; onClose: () => void }) {
+export function MatchPop({ home, trip, next, demo, onClose }: { home: Home; trip: Trip; next: string; demo?: boolean; onClose: () => void }) {
   const party = trip.members.length;
   const allStars = trip.members.every((member) => home.votes?.[member.id] === STAR);
   const text = allStars
@@ -82,6 +102,8 @@ export function MatchPop({ home, trip, next, onClose }: { home: Home; trip: Trip
     <Celebration
       home={home}
       trip={trip}
+      settled={false}
+      demo={demo}
       title="It's a match"
       text={text}
       icon={allStars ? <StarIcon size={32} /> : <HeartIcon size={32} />}
@@ -91,13 +113,15 @@ export function MatchPop({ home, trip, next, onClose }: { home: Home; trip: Trip
   );
 }
 
-export function SettledPop({ home, trip, onClose }: { home: Home; trip: Trip; onClose: () => void }) {
+export function SettledPop({ home, trip, demo, onClose }: { home: Home; trip: Trip; demo?: boolean; onClose: () => void }) {
   const owner = trip.members.find((member) => member.owner);
   const who = owner?.id === trip.me ? 'You' : owner?.name || 'Your host';
   return (
     <Celebration
       home={home}
       trip={trip}
+      settled
+      demo={demo}
       title="It's settled"
       text={`${who} locked in ${home.title}.`}
       icon={<KeyRound size={30} />}
@@ -106,3 +130,4 @@ export function SettledPop({ home, trip, onClose }: { home: Home; trip: Trip; on
     />
   );
 }
+

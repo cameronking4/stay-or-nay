@@ -55,7 +55,9 @@ async function play() {
   const step = (text) => console.log(`  ok  ${text}`);
 
   assert.equal((await ana.ok('GET', '/api/health')).ok, true);
-  for (const path of ['/', '/demo', '/setup', '/add?url=https://www.airbnb.com/rooms/1', '/manifest.webmanifest']) await ana.ok('GET', path);
+  for (const path of ['/', '/demo', '/setup', '/robots.txt', '/sitemap.xml', '/for/bachelorette-trips', '/add?url=https://www.airbnb.com/rooms/1', '/manifest.webmanifest']) {
+    await ana.ok('GET', path);
+  }
   const swap = await ana.ask('GET', '/rooms/12345678?check_in=2030-03-05&check_out=2030-03-08');
   assert.ok([307, 308].includes(swap.status) && swap.headers.get('location').includes('/add?url='), 'the address swap should redirect');
   step('pages load');

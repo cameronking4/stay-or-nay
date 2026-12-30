@@ -3,7 +3,8 @@ import { SetupGuide } from '@/components/setup-guide';
 
 export const metadata: Metadata = {
   title: 'Share straight from Airbnb',
-  description: 'Put Stay or Nay in your phone or browser so any Airbnb home is two taps from your list.',
+  description: 'Swap airbnb.com for our address on any listing, import an entire Airbnb wishlist on laptop, or add Stay or Nay to your phone share sheet.',
+  alternates: { canonical: '/setup' },
 };
 
 export default function Page() {

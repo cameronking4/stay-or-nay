@@ -109,7 +109,7 @@ export function TripScreen({ api }: { api: TripApi }) {
           (left > 0 || held || finishing ? (
             <Deck ref={deck} trip={trip} onVote={onDeckVote} onDetails={onOpen} onHold={setHeld} keys={!open && !sheet && !pop} />
           ) : (
-            <CaughtUp trip={trip} onShortlist={() => go('shortlist')} onHomes={() => go('homes')} />
+            <CaughtUp trip={trip} demo={api.demo} onShortlist={() => go('shortlist')} onHomes={() => go('homes')} />
           ))}
         {tab === 'shortlist' && (
           <Shortlist api={api} fresh={fresh} onOpen={onOpen} onVote={onVote} onInvite={() => setSheet('party')} onSwipe={() => go('swipe')} />
@@ -137,6 +137,7 @@ export function TripScreen({ api }: { api: TripApi }) {
           <MatchPop
             home={popHome}
             trip={trip}
+            demo={api.demo}
             next={pop.more ? `See all ${pop.more + 1} matches` : left && tab === 'swipe' ? 'Keep swiping' : 'See your matches'}
             onClose={() => {
               closePop();
@@ -147,6 +148,7 @@ export function TripScreen({ api }: { api: TripApi }) {
           <SettledPop
             home={popHome}
             trip={trip}
+            demo={api.demo}
             onClose={() => {
               closePop();
               go('shortlist');
@@ -277,23 +279,29 @@ function Party({ trip, onClick }: { trip: Trip; onClick: () => void }) {
   );
 }
 
-function CaughtUp({ trip, onShortlist, onHomes }: { trip: Trip; onShortlist: () => void; onHomes: () => void }) {
+function CaughtUp({ trip, demo, onShortlist, onHomes }: { trip: Trip; demo?: boolean; onShortlist: () => void; onHomes: () => void }) {
   const none = !trip.homes.length;
   return (
     <section className="grid flex-1 place-content-center justify-items-center px-6 text-center">
       <h1 className="text-[30px] tracking-[-0.035em]">{none ? 'Nothing to swipe yet' : "You're all caught up"}</h1>
       <p className="mt-2.5 max-w-[34ch] text-muted-foreground">
-        {none ? 'Add a few homes first. Anyone in the group can.' : 'New homes land here as people add them.'}
+        {none ? 'Add a few homes first. Anyone in the group can.' : demo ? 'Ready to try it with your own group and real Airbnb links?' : 'New homes land here as people add them.'}
       </p>
-      <div className="mt-6 flex gap-2">
+      <div className="mt-6 flex flex-wrap justify-center gap-2">
         {!none && (
           <Button variant="primary" onClick={onShortlist}>
             See the shortlist
           </Button>
         )}
-        <Button variant={none ? 'primary' : 'secondary'} onClick={onHomes}>
-          Add homes
-        </Button>
+        {demo ? (
+          <Link href="/" className={button({ variant: 'secondary' })}>
+            Start your own trip
+          </Link>
+        ) : (
+          <Button variant={none ? 'primary' : 'secondary'} onClick={onHomes}>
+            Add homes
+          </Button>
+        )}
       </div>
     </section>
   );

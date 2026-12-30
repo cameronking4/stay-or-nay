@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronRight, Share, Smartphone } from 'lucide-react';
+import { ChevronDown, ChevronRight, Share, Smartphone } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -9,6 +9,7 @@ import { formatStay } from '@/lib/dates';
 import { handOff } from '@/lib/local';
 import { toast } from '@/lib/toast';
 import type { TripSummary } from '@/lib/types';
+import { LANDING_FAQS, USE_CASES } from '@/lib/use-cases';
 import { useFreshOnReturn } from '@/lib/use-fresh-on-return';
 import { cn, count } from '@/lib/utils';
 import { AddBox } from './add-box';
@@ -18,6 +19,21 @@ import { Logo } from './logo';
 import { ThemeToggle } from './theme';
 import { Button, button } from './ui/button';
 import { iconClass, Tip } from './ui/tip';
+
+const HOW = [
+  {
+    title: 'Drop in Airbnb links or a wishlist',
+    body: 'Paste links from your group chat, swap airbnb.com for our address on any listing, or import a whole wishlist on a laptop.',
+  },
+  {
+    title: 'Everyone swipes blind',
+    body: 'Send one link. Nobody creates an account, and votes stay hidden until you swipe on each home yourself.',
+  },
+  {
+    title: 'Compare maps and lock in a match',
+    body: 'Every card shows the part of town, a map with a pin, and nearby places to eat. Unanimous favorites rise to the shortlist.',
+  },
+];
 
 /** The front door. New people see what it is and one field; people with trips see their trips first. */
 export function Landing({ trips, ready }: { trips: TripSummary[]; ready: boolean }) {
@@ -79,25 +95,80 @@ export function Landing({ trips, ready }: { trips: TripSummary[]; ready: boolean
           {box}
         </main>
       ) : (
-        <main className="flex flex-1 flex-col items-center justify-center py-6 text-center">
-          <Fan photos={['/demo/aframe-1.webp', '/demo/lake-1.webp', '/demo/coast-1.webp']} />
-          <h1 className="mt-9 text-[clamp(38px,11vw,54px)] tracking-[-0.04em]">Stay or Nay</h1>
-          <p className="mt-3 mb-6 max-w-[36ch] text-base text-pretty text-muted-foreground">
-            Drop in homes from Airbnb, send one link to your group, and swipe until you all agree on one.
-          </p>
-          {ready ? (
-            box
-          ) : (
-            <div className="max-w-[440px] rounded-2xl border p-4 text-left">
-              <p className="font-semibold">Almost there. This site needs a database.</p>
-              <p className="mt-1 text-muted-foreground">
-                On Vercel, open the project's Storage tab, add a Postgres database, and redeploy. The demo works without one.
-              </p>
-              <Link href="/demo" className={cn(button({ variant: 'primary', size: 'md' }), 'mt-3')}>
-                Try the demo
-              </Link>
+        <main className="flex-1">
+          <section className="flex min-h-[calc(100dvh-118px)] flex-col items-center justify-center py-6 text-center">
+            <Fan photos={['/demo/aframe-1.webp', '/demo/lake-1.webp', '/demo/coast-1.webp']} />
+            <h1 className="mt-9 text-[clamp(38px,11vw,54px)] tracking-[-0.04em]">Stay or Nay</h1>
+            <p className="mt-3 mb-6 max-w-[36ch] text-base text-pretty text-muted-foreground">
+              Drop in homes from Airbnb, send one link to your group, and swipe until you all agree on one.
+            </p>
+            {ready ? (
+              box
+            ) : (
+              <div className="max-w-[440px] rounded-2xl border p-4 text-left">
+                <p className="font-semibold">Almost there. This site needs a database.</p>
+                <p className="mt-1 text-muted-foreground">
+                  On Vercel, open the project's Storage tab, add a Postgres database, and redeploy. The demo works without one.
+                </p>
+                <Link href="/demo" className={cn(button({ variant: 'primary', size: 'md' }), 'mt-3')}>
+                  Try the demo
+                </Link>
+              </div>
+            )}
+          </section>
+
+          <section aria-labelledby="how-heading" className="border-t py-12">
+            <h2 id="how-heading" className="text-[22px] tracking-[-0.025em]">
+              Vote on Airbnb listings without the group chat spiral
+            </h2>
+            <ol className="mt-6 grid gap-5 sm:grid-cols-3">
+              {HOW.map((step, i) => (
+                <li key={step.title} className="rounded-2xl border bg-card p-4">
+                  <span className="inline-grid size-6 place-items-center rounded-full bg-muted text-xs font-semibold">{i + 1}</span>
+                  <h3 className="mt-3 text-[15px] font-semibold tracking-[-0.01em]">{step.title}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{step.body}</p>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          <section aria-labelledby="trips-heading" className="border-t py-10">
+            <h2 id="trips-heading" className="text-[19px] tracking-[-0.02em]">
+              Made for any group trip
+            </h2>
+            <p className="mt-1.5 text-sm text-muted-foreground">
+              Whether you are coordinating four couples or fifteen friends, everyone votes on their own phone in under a minute.
+            </p>
+            <nav aria-label="Trip guides" className="mt-4 flex flex-wrap gap-2">
+              {USE_CASES.map((item) => (
+                <Link
+                  key={item.slug}
+                  href={`/for/${item.slug}`}
+                  className="inline-flex items-center gap-1 rounded-full border bg-card px-3.5 py-1.5 text-sm font-medium transition-colors hover:bg-muted"
+                >
+                  {item.label}
+                  <ChevronRight size={14} className="text-faint" />
+                </Link>
+              ))}
+            </nav>
+          </section>
+
+          <section aria-labelledby="faq-heading" className="border-t py-10">
+            <h2 id="faq-heading" className="text-[19px] tracking-[-0.02em]">
+              Common questions
+            </h2>
+            <div className="mt-3 divide-y border-y">
+              {LANDING_FAQS.map((item) => (
+                <details key={item.question} className="group py-3.5">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[15px] font-medium marker:content-none">
+                    <span>{item.question}</span>
+                    <ChevronDown size={16} className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+                  </summary>
+                  <p className="mt-2 pr-6 text-sm leading-relaxed text-muted-foreground">{item.answer}</p>
+                </details>
+              ))}
             </div>
-          )}
+          </section>
         </main>
       )}
 

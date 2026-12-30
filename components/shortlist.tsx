@@ -1,13 +1,14 @@
 'use client';
 
-import { ArrowUpRight, BellRing, KeyRound, UserPlus } from 'lucide-react';
+import { ArrowUpRight, BellRing, Download, KeyRound, Plus, UserPlus } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { bookingUrl } from '@/lib/airbnb';
 import { problem } from '@/lib/api';
 import { formatStay } from '@/lib/dates';
 import { where } from '@/lib/place';
 import { names, shortlist, type Standing } from '@/lib/rank';
-import { share, tripLink } from '@/lib/share';
+import { matchShareText, share, shareRecapCard, tripLink } from '@/lib/share';
 import { toast } from '@/lib/toast';
 import { NAY, STAR, STAY, type Home, type Trip, type VoteValue } from '@/lib/types';
 import type { TripApi } from '@/lib/use-trip';
@@ -139,7 +140,7 @@ export function Shortlist({ api, fresh, onOpen, onVote, onInvite, onSwipe }: Pro
         </div>
       </section>
 
-      {!winner && (left > 0 || !others.length || behind.length > 0) && (
+      {!winner && (left > 0 || !others.length || behind.length > 0 || api.demo) && (
         <footer className="dock">
           <div className="mx-auto flex max-w-[620px] gap-2">
             {left > 0 ? (
@@ -150,7 +151,11 @@ export function Shortlist({ api, fresh, onOpen, onVote, onInvite, onSwipe }: Pro
               <Button variant="primary" className="flex-1" onClick={onInvite}>
                 <UserPlus size={18} /> Invite your group
               </Button>
-            ) : api.demo ? null : (
+            ) : api.demo ? (
+              <Link href="/" className={cn(button({ variant: 'primary' }), 'flex-1')}>
+                <Plus size={18} /> Start your own trip
+              </Link>
+            ) : (
               <Button className="flex-1" onClick={nudge}>
                 <BellRing size={17} /> Nudge {behind.length === 1 ? names(behind) : 'the others'}
               </Button>
@@ -310,16 +315,22 @@ function Winner({ home, api, onOpen }: { home: Home; api: TripApi; onOpen: (home
             {where(home) && sizes(home) && <br />}
             {sizes(home)}
           </p>
-          {!api.demo && (
-            <div className="mt-3.5 flex gap-2 *:flex-1">
-              <Button size="md" onClick={() => share(`We're staying at ${home.title}.`, tripLink(trip))}>
-                Tell the group
-              </Button>
-              <a className={button({ variant: 'primary', size: 'md' })} href={bookingUrl(home.listingId, trip)} target="_blank" rel="noopener noreferrer">
-                Book on Airbnb <ArrowUpRight size={16} />
-              </a>
-            </div>
-          )}
+          <div className="mt-3.5 flex flex-wrap gap-2">
+            {!api.demo && (
+              <>
+                <Button size="md" className="flex-1" onClick={() => share(matchShareText(home, trip, true), tripLink(trip))}>
+                  Tell the group
+                </Button>
+                <a className={cn(button({ variant: 'primary', size: 'md' }), 'flex-1')} href={bookingUrl(home.listingId, trip)} target="_blank" rel="noopener noreferrer">
+                  Book on Airbnb <ArrowUpRight size={16} />
+                </a>
+              </>
+            )}
+            <Button size="md" className={api.demo ? 'flex-1' : 'px-3.5'} aria-label="Save recap card" onClick={() => shareRecapCard(home, trip, true)}>
+              <Download size={16} />
+              {api.demo && 'Save recap card'}
+            </Button>
+          </div>
         </div>
       </div>
       {trip.ownerId === trip.me && (
@@ -329,6 +340,15 @@ function Winner({ home, api, onOpen }: { home: Home; api: TripApi; onOpen: (home
           </Button>
         </p>
       )}
+      <div className="mt-6 flex items-center justify-between gap-3 rounded-2xl border bg-card px-4 py-3.5">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold">{api.demo ? 'Like how that felt?' : 'Planning another trip?'}</p>
+          <p className="text-xs text-muted-foreground">Free, blind voting for your next group stay.</p>
+        </div>
+        <Link href="/" className={cn(button({ variant: api.demo ? 'primary' : 'secondary', size: 'sm' }), 'shrink-0')}>
+          Start a trip
+        </Link>
+      </div>
     </article>
   );
 }

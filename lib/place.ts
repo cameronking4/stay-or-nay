@@ -2,14 +2,14 @@
 import type { Facts, Where } from './types';
 
 /** Where a home is, the part you'd say first in `name`. Pass what the map found if the home doesn't have it yet. */
-export function placeOf(home: Facts, found?: Where | null): { name: string | null; town: string | null } {
+export function placeOf(home: Pick<Facts, 'neighborhood' | 'area'>, found?: Where | null): { name: string | null; town: string | null } {
   const part = home.neighborhood ?? found?.neighborhood ?? null;
   const same = part?.toLowerCase() === home.area?.toLowerCase();
   return { name: part ?? home.area, town: part && !same ? home.area : null };
 }
 
 /** "Silver Lake, Los Angeles" */
-export const place = (home: Facts) => Object.values(placeOf(home)).filter(Boolean).join(', ');
+export const place = (home: Pick<Facts, 'neighborhood' | 'area'>) => Object.values(placeOf(home)).filter(Boolean).join(', ');
 
 /** "Cabin in Silver Lake, Los Angeles", or whichever half we know. */
 export const where = (home: Facts) => [home.kind, place(home)].filter(Boolean).join(home.kind && place(home) ? ' in ' : '');

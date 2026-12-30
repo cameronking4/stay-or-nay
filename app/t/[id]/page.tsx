@@ -21,7 +21,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!trip) return { title: 'Trip not found', robots: { index: false } };
   const title = trip.title === 'New trip' ? 'Pick a place to stay' : trip.title;
   const dates = formatStay(trip.checkIn, trip.checkOut);
-  const description = `${trip.from || 'A friend'} wants your vote${trip.homes ? ` on ${count(trip.homes, 'home')}` : ''}${dates ? ` for ${dates}` : ''}. Swipe right on the ones you'd stay in.`;
+  const group = trip.members.length > 1 ? ` ${trip.members.length} people are in.` : '';
+  const description = `${trip.from || 'A friend'} wants your vote${trip.homes ? ` on ${count(trip.homes, 'home')}` : ''}${dates ? ` for ${dates}` : ''}.${group} Swipe blind, no account needed.`;
   return { title, description, openGraph: { title, description, siteName: 'Stay or Nay' }, robots: { index: false, follow: false } };
 }
 
