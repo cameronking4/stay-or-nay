@@ -76,6 +76,14 @@ const MIGRATIONS: string[][] = [
     )`,
     `create index rate_limits_expiry on rate_limits (expires_at)`,
   ],
+  [
+    // What's around a spot, map included. Drawn once, then shared by every home near it.
+    `create table areas (
+      spot text primary key,
+      area jsonb not null,
+      drawn_at timestamptz not null default now()
+    )`,
+  ],
 ];
 
 const LOCK = 7_270_001;

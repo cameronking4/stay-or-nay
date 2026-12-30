@@ -3,7 +3,7 @@ import { findLinks, withContext } from './airbnb';
 import { ApiError, problem } from './api';
 import type { Incoming } from './local';
 import { toast } from './toast';
-import type { TripApi } from './use-trip';
+import type { Manual, TripApi } from './use-trip';
 import { count } from './utils';
 
 export type Import = Incoming & {
@@ -21,7 +21,7 @@ export type Imports = {
   items: Import[];
   /** Returns false when there was no Airbnb link in there. */
   start: (incoming: Incoming[]) => boolean;
-  retry: (item: Import, title?: string) => void;
+  retry: (item: Import, manual?: Manual) => void;
   dismiss: (key: string) => void;
 };
 
@@ -31,7 +31,7 @@ let serial = 0;
 /** Brings links in a few at a time, and keeps the ones that need a hand on screen. */
 export function useImports(add: TripApi['add']): Imports {
   const [items, setItems] = useState<Import[]>([]);
-  const queue = useRef<{ item: Import; title?: string; batch: { size: number; done: number; added: number } }[]>([]);
+  const queue = useRef<{ item: Import; manual?: Manual; batch: { size: number; done: number; added: number } }[]>([]);
   const running = useRef(0);
 
   const patch = (key: string, change: Partial<Import>) =>
@@ -43,9 +43,9 @@ export function useImports(add: TripApi['add']): Imports {
     const next = queue.current.shift();
     if (!next) return;
     running.current++;
-    const { item, title, batch } = next;
+    const { item, manual, batch } = next;
     try {
-      const added = await add({ text: item.text, page: item.page, manual: title ? { title } : undefined });
+      const added = await add({ text: item.text, page: item.page, manual });
       dismiss(item.key);
       if (!added.already) batch.added++;
       if (batch.size === 1) toast(added.already ? `${added.title} is already on the list` : `Added ${added.title}`);
@@ -83,9 +83,9 @@ export function useImports(add: TripApi['add']): Imports {
   );
 
   const retry = useCallback(
-    (item: Import, title?: string) => {
+    (item: Import, manual?: Manual) => {
       patch(item.key, { status: 'loading' });
-      queue.current.push({ item, title, batch: { size: 1, done: 0, added: 0 } });
+      queue.current.push({ item, manual, batch: { size: 1, done: 0, added: 0 } });
       void pump();
     },
     [pump],

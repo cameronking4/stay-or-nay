@@ -5,12 +5,15 @@ import { useState, type FormEvent } from 'react';
 import { bookingUrl } from '@/lib/airbnb';
 import { problem } from '@/lib/api';
 import { LIMITS } from '@/lib/limits';
+import { eatLine, placeOf } from '@/lib/place';
 import { isYes } from '@/lib/rank';
 import { toast } from '@/lib/toast';
-import { NAY, STAR, STAY, type Home, type VoteValue } from '@/lib/types';
+import { NAY, STAR, STAY, type Home, type Trip, type VoteValue } from '@/lib/types';
+import { useArea } from '@/lib/use-area';
 import type { TripApi } from '@/lib/use-trip';
 import { cn, photo } from '@/lib/utils';
-import { Embed, stars, Stats, where } from './home-bits';
+import { AreaMap } from './area-map';
+import { Embed, stars, Stats } from './home-bits';
 import { Button, button } from './ui/button';
 import { Input } from './ui/input';
 import { Sheet } from './ui/sheet';
@@ -91,7 +94,7 @@ export function HomeSheet({ home, api, onClose, onVote }: Props) {
         )
       }
     >
-      {!home.photos.length && home.listingId && <Embed home={home} className="mt-1 h-[400px] w-full rounded-2xl" />}
+      {!home.photos.length && home.listingId && <Embed home={home} className="mx-auto mt-3 mb-5" />}
       {home.photos.length > 0 && (
         <div className="film -mx-[18px] mt-1 px-[18px]" tabIndex={0} role="group" aria-label="Photos">
           {home.photos.map((url) => (
@@ -133,37 +136,13 @@ export function HomeSheet({ home, api, onClose, onVote }: Props) {
 
       {home.blurb && <p className="mt-3 text-[15px] leading-[1.45] text-pretty">{home.blurb}</p>}
       <Stats home={home} className="mt-4 pt-3.5" />
+      <Around home={home} trip={trip} />
 
-      <dl className="mt-3.5 divide-y border-t">
+      <dl className="mt-5 divide-y border-t">
         {home.rating !== null && (
           <Fact label="Rating">
             ★ {stars(home.rating)}
             {home.reviews ? ` from ${home.reviews.toLocaleString('en-US')} ${home.reviews === 1 ? 'review' : 'reviews'}` : ''}
-          </Fact>
-        )}
-        {(where(home) || home.lat !== null) && (
-          <Fact label="Where">
-            {where(home)}
-            {home.lat !== null && home.lng !== null && (
-              <span className="mt-2 flex flex-wrap gap-2">
-                <a
-                  className={button({ size: 'sm' })}
-                  href={`https://www.google.com/maps/search/?api=1&query=${home.lat},${home.lng}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <MapPin size={15} /> Map
-                </a>
-                <a
-                  className={button({ size: 'sm' })}
-                  href={`https://www.walkscore.com/score/loc/lat=${home.lat}/lng=${home.lng}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <Footprints size={15} /> Walk Score
-                </a>
-              </span>
-            )}
           </Fact>
         )}
         {trip.members.length > 1 && (
@@ -204,6 +183,45 @@ export function HomeSheet({ home, api, onClose, onVote }: Props) {
         </div>
       )}
     </Sheet>
+  );
+}
+
+/** The part of town, a map of it, and what you could walk to. */
+function Around({ home, trip }: { home: Home; trip: Trip }) {
+  const area = useArea(trip.id, home);
+  const { name, town } = placeOf(home, area);
+  const { lat, lng } = home;
+  const station = home.station ?? area?.station;
+  const facts = [eatLine(home.eat ?? area?.eat, 'within a ten minute walk'), station && `Near ${station} station`].filter(Boolean);
+  if (!name && lat == null) return null;
+  return (
+    <section className="mt-5" aria-label="Where it is">
+      {name && (
+        <h3 className="text-xl tracking-[-0.03em]">
+          {name}
+          {town && <span className="font-normal text-muted-foreground">, {town}</span>}
+        </h3>
+      )}
+      {facts.length > 0 && <p className="mt-1 text-[15px] text-muted-foreground">{facts.join(' · ')}</p>}
+      {lat != null && lng != null && (
+        <>
+          {area !== null && (
+            <div className="relative mt-3 h-60 overflow-hidden rounded-2xl">
+              <AreaMap home={home} area={area} homes={trip.homes} big />
+            </div>
+          )}
+          <p className="mt-3 flex flex-wrap gap-2">
+            <a className={button({ size: 'sm' })} href={`https://www.google.com/maps/search/?api=1&query=${lat},${lng}`} target="_blank" rel="noopener noreferrer">
+              <MapPin size={15} /> Google Maps
+            </a>
+            <a className={button({ size: 'sm' })} href={`https://www.walkscore.com/score/loc/lat=${lat}/lng=${lng}`} target="_blank" rel="noopener noreferrer">
+              <Footprints size={15} /> Walk Score
+            </a>
+          </p>
+          <p className="mt-2 text-[13px] text-muted-foreground">Airbnb shares the exact address once it's booked, so the pin is a block or two off.</p>
+        </>
+      )}
+    </section>
   );
 }
 

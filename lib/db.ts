@@ -25,21 +25,29 @@ export const hasDatabase = () => Boolean(postgresUrl() || localDir());
 
 // Kept on globalThis so hot reloads in development reuse the same connection.
 const shared = globalThis as typeof globalThis & { stayOrNayDb?: Promise<Db> };
+// Not kept there on purpose. A hot reload checks the tables again, so a new migration runs without a restart.
+let ready: Promise<Db> | undefined;
 
 export async function getDb(): Promise<Db> {
   if (!hasDatabase()) throw noDatabase();
-  shared.stayOrNayDb ??= open().catch((error) => {
-    shared.stayOrNayDb = undefined;
+  ready ??= open().catch((error) => {
+    ready = undefined;
     throw error;
   });
-  return shared.stayOrNayDb;
+  return ready;
 }
 
 async function open(): Promise<Db> {
-  const db = postgresUrl() ? openPostgres(postgresUrl()) : await openLocal(localDir());
+  shared.stayOrNayDb ??= connect().catch((error) => {
+    shared.stayOrNayDb = undefined;
+    throw error;
+  });
+  const db = await shared.stayOrNayDb;
   await migrate(db);
   return db;
 }
+
+const connect = async () => (postgresUrl() ? openPostgres(postgresUrl()) : openLocal(localDir()));
 
 function openPostgres(connectionString: string): Db {
   const pool = new Pool({ connectionString, max: 5, idleTimeoutMillis: 5_000, connectionTimeoutMillis: 10_000 });

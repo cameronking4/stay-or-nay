@@ -252,6 +252,10 @@ export function factsFromPage(id: string, page: PageParts): Facts | null {
     photos: [...new Set(photos.filter((url) => url !== null))].slice(0, LIMITS.photos),
     lat: within(num(rental?.latitude) ?? num(record(rental?.geo)?.latitude), -90, 90),
     lng: within(num(rental?.longitude) ?? num(record(rental?.geo)?.longitude), -180, 180),
+    // The map fills these in.
+    neighborhood: null,
+    eat: null,
+    station: null,
   };
 }
 

@@ -9,6 +9,7 @@ A group picks a place to stay by swiping on Airbnb homes. Read `README.md` for w
 - `npm run build && npm run smoke` plays a whole trip over HTTP with three people. Run it after touching the API, sessions or the schema.
 - To try it as several people, use separate browser profiles or private windows. Each browser is one person.
 - `/demo` shows every screen with made-up homes and needs no database, so it's the quickest place to look at UI changes.
+- If `npm run dev` runs somewhere else than the browser, pages load but don't respond until you list the host: `DEV_HOSTS=my-machine.local npm run dev`.
 
 ## Where things are
 
@@ -17,6 +18,8 @@ A group picks a place to stay by swiping on Airbnb homes. Read `README.md` for w
 | `lib/trips.ts` | Every trip rule: joining, homes, votes, who sees what, the winner. Start here. |
 | `lib/airbnb.ts` | Finding links in text and reading a listing's public preview |
 | `lib/import-home.ts` | Which source a home comes from: the person's browser, the cache, Airbnb, or typed in |
+| `lib/area.ts` | The map on a card: reads tiles, names the part of town, counts places to eat, draws SVG paths |
+| `lib/areas.ts` | Keeps drawn areas in Postgres and works out what one looks like from a home |
 | `lib/schema.ts` | Tables. Add a migration at the end; never edit one that has shipped |
 | `lib/db.ts` | Postgres in production, PGlite in development, one interface |
 | `lib/users.ts`, `lib/session.ts` | People without accounts, and signing in a second device |
@@ -25,6 +28,8 @@ A group picks a place to stay by swiping on Airbnb homes. Read `README.md` for w
 | `app/api/` | Thin routes. They check input and call `lib/` |
 | `components/trip-app.tsx` | The three tabs, and everything that opens over them |
 | `components/deck.tsx`, `components/swipe-card.tsx` | The pile of cards and the gesture |
+| `components/card-face.tsx` | What's on a card: photo, map, words |
+| `components/area-map.tsx`, `lib/map-labels.ts` | Shows a drawn area, picks the names that fit, and pins the other homes |
 | `components/home-sheet.tsx`, `components/shortlist.tsx` | A home's details, and how the group is leaning |
 | `components/ui/` | Buttons, sheets, inputs, tooltips, set up the shadcn way |
 
@@ -38,6 +43,9 @@ A group picks a place to stay by swiping on Airbnb homes. Read `README.md` for w
 - **Assume pasted text is hostile.** Anyone can post 40 KB of `)` at the parser. Keep regular expressions free of overlapping repeats; `tests/airbnb.test.ts` times the worst cases.
 - **Two identities are only merged when the person was asked** (`redeemDeviceLink`). A link can be sent to someone as a trick.
 - **A card being dragged is written to directly**, not through React state. Keep re-renders out of the drag.
+- **A card you let go of flies first, and React catches up.** `toss` starts the animation, and everything else waits in `afterPaint`. `CardFace` doesn't render again when the pile moves up, so keep its props steady: pass ids and booleans, not new objects. Check a change here with the CPU slowed down 4x in dev tools.
+- **A card is three tiles that swap by class.** The photo and the map trade `.big` and `.small`, and `app/globals.css` does the moving. Sizes follow the card through container queries, so check a small phone (320x568), a phone on its side, a short laptop window (1280x620) and a tall one.
+- **Ask for map tiles only when a home is added or first seen**, four at a time at most, through `lib/area.ts`. After changing how maps are drawn, raise `DRAWING` there and run `node scripts/demo-areas.mjs`. Keep the OpenStreetMap credit on the big map.
 - Photos load from Airbnb with `referrerPolicy="no-referrer"` and `photo(url, width)`. Don't put them through `next/image`; that would copy them.
 
 ## Style

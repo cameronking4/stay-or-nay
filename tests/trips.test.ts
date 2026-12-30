@@ -8,6 +8,7 @@ import {
   addHome,
   createTrip,
   deleteTrip,
+  getFacts,
   getInvite,
   getTrip,
   getTrips,
@@ -17,6 +18,7 @@ import {
   removeMember,
   setNote,
   setVote,
+  setWhere,
   setWinner,
   updateTrip,
 } from '@/lib/trips';
@@ -47,9 +49,11 @@ const fails = (work: Promise<unknown>, code: string) => expect(work).rejects.toM
 
 describe('migrations', () => {
   it('can run again without doing anything', async () => {
+    const versions = () => db.query<{ version: number }>('select version from schema_version order by version');
+    const before = await versions();
     await migrate(db);
-    const rows = await db.query<{ version: number }>('select version from schema_version');
-    expect(rows).toHaveLength(1);
+    expect(before.length).toBeGreaterThan(0);
+    expect(await versions()).toEqual(before);
   });
 });
 
@@ -117,6 +121,21 @@ describe('homes', () => {
     expect((await removeHome(db, trip, owner, homeId)).homes).toHaveLength(0);
     await fails(removeHome(db, trip, owner, homeId), 'home_gone');
     await fails(addHome(db, trip, await person(db, 'Stranger'), { facts: listing('89') }), 'not_member');
+  });
+});
+
+describe('where a home is', () => {
+  it('is for people in the trip, and filling it in wakes nobody up', async () => {
+    const { trip, owner, homes } = await setup(['Ana'], 1);
+    const before = await getTrip(db.query, trip, owner);
+    await fails(getFacts(db, trip, await person(db, 'Eve'), homes[0]!), 'not_member');
+    await fails(getFacts(db, trip, owner, 'nosuchhome'), 'home_gone');
+    expect(await getFacts(db, trip, owner, homes[0]!)).toMatchObject({ lat: 45.1, neighborhood: null });
+
+    await setWhere(db, homes[0]!, { neighborhood: 'Harbor', eat: 12, station: null });
+    const after = await getTrip(db.query, trip, owner);
+    expect(after.homes[0]).toMatchObject({ title: before.homes[0]!.title, neighborhood: 'Harbor', eat: 12 });
+    expect(after.version).toBe(before.version);
   });
 });
 
@@ -323,8 +342,8 @@ describe('importing', () => {
       code: 'needs_name',
       extra: { guess: 'Cabin in Pine Hollow' },
     });
-    const { facts } = await importHome(db, { text, manual: { title: 'The one with the dock' } }, blocked);
-    expect(facts).toMatchObject({ title: 'The one with the dock', bedrooms: 2, area: 'Pine Hollow', photos: [] });
+    const { facts } = await importHome(db, { text, manual: { title: 'The one with the dock', area: ' East  Shore ' } }, blocked);
+    expect(facts).toMatchObject({ title: 'The one with the dock', bedrooms: 2, neighborhood: 'East Shore', area: 'Pine Hollow', photos: [] });
   });
 
   it("uses what the person's browser read, without letting it into the shared cache", async () => {

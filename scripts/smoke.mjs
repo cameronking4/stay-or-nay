@@ -134,7 +134,8 @@ try {
   if (!given) {
     folder = await mkdtemp(join(tmpdir(), 'stay-or-nay-'));
     server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-H', '127.0.0.1', '-p', String(PORT)], {
-      env: { ...process.env, DATABASE_URL: '', POSTGRES_URL: '', PGLITE_DIR: join(folder, 'db') },
+      // No maps, so running this never asks the map server for anything.
+      env: { ...process.env, DATABASE_URL: '', POSTGRES_URL: '', PGLITE_DIR: join(folder, 'db'), MAP_TILES_URL: 'off' },
       stdio: ['ignore', 'ignore', 'inherit'],
     });
     const deadline = Date.now() + 60_000;

@@ -85,6 +85,17 @@ export function applyVote(trip: Trip, homeId: string, value: VoteValue, at = new
   };
 }
 
+/** Keeps the same objects for homes that didn't change, so their cards have nothing to draw again. */
+export function carryOver(before: Trip, trip: Trip): Trip {
+  const known = new Map(before.homes.map((home) => [home.id, home]));
+  const homes = trip.homes.map((home) => {
+    const old = known.get(home.id);
+    return old && JSON.stringify(old) === JSON.stringify(home) ? old : home;
+  });
+  const same = homes.length === before.homes.length && homes.every((home, i) => home === before.homes[i]);
+  return { ...trip, homes: same ? before.homes : homes };
+}
+
 /** "Sam", "Sam and Priya", "Sam, Priya and 2 others". */
 export function names(members: { name: string }[]): string {
   const all = members.map((member) => member.name || 'Someone');

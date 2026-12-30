@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PageParts } from './airbnb';
 import { ApiError, call, problem } from './api';
 import { load, save } from './local';
-import { applyVote } from './rank';
+import { applyVote, carryOver } from './rank';
 import { toast } from './toast';
 import type { Stay, Trip, VoteValue } from './types';
 
-export type AddInput = { text: string; page?: PageParts; manual?: { title: string } };
+export type AddInput = { text: string; page?: PageParts; manual?: Manual };
+/** What someone types when Airbnb doesn't answer. */
+export type Manual = { title: string; area?: string };
 export type Added = { homeId: string; already: boolean; title: string };
 
 /** Everything the trip screens can do. The demo has its own version that never leaves the browser. */
@@ -51,9 +53,9 @@ export function useTrip(initial: Trip): TripApi {
   const accept = useCallback((next: Trip) => {
     // Answers can arrive out of order. Never go back in time.
     if (next.version < latest.current.version) return;
-    latest.current = next;
+    latest.current = carryOver(latest.current, next);
     quiet.current = 0;
-    setServer(next);
+    setServer(latest.current);
   }, []);
 
   /** Returns true when the error means we've lost the trip. */

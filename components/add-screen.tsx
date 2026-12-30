@@ -8,11 +8,12 @@ import { findLinks, withContext } from '@/lib/airbnb';
 import { ApiError, call, problem } from '@/lib/api';
 import { formatStay } from '@/lib/dates';
 import { handOff, type Incoming } from '@/lib/local';
+import { where } from '@/lib/place';
 import { toast } from '@/lib/toast';
 import type { Facts, TripSummary } from '@/lib/types';
 import { count } from '@/lib/utils';
 import { AddBox } from './add-box';
-import { Cover, Rating, sizes, where } from './home-bits';
+import { Cover, Rating, sizes } from './home-bits';
 import { Logo } from './logo';
 import { Button } from './ui/button';
 

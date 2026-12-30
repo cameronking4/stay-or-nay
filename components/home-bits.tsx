@@ -3,11 +3,8 @@
 import { House } from 'lucide-react';
 import { useState } from 'react';
 import { embedUrl } from '@/lib/airbnb';
-import { cn, photo } from '@/lib/utils';
+import { cn, photo, photoSet } from '@/lib/utils';
 import type { Facts } from '@/lib/types';
-
-/** "Cabin in Pine Hollow", or whichever half we know. */
-export const where = (home: Facts) => [home.kind, home.area].filter(Boolean).join(home.kind && home.area ? ' in ' : '');
 
 /** "2 bedrooms, 3 beds, 1.5 baths, sleeps 6" */
 export function sizes(home: Facts): string {
@@ -57,23 +54,53 @@ export function Stats({ home, className }: { home: Facts; className?: string }) 
   );
 }
 
-/** Stands in for the photos of a home we only have a link and a name for. */
-export function Embed({ home, className }: { home: Facts; className?: string }) {
-  if (!home.listingId) return <Cover width={480} className={className} />;
+/** The same numbers for the card: two by two on a phone, in a row on a laptop. */
+export function Sizes({ home }: { home: Facts }) {
+  const known: [string | number, string][] = [];
+  if (home.bedrooms === 0) known.push(['Studio', '']);
+  else if (home.bedrooms) known.push([home.bedrooms, home.bedrooms === 1 ? 'bedroom' : 'bedrooms']);
+  if (home.beds) known.push([home.beds, home.beds === 1 ? 'bed' : 'beds']);
+  if (home.baths) known.push([home.baths, home.baths === 1 ? 'bath' : 'baths']);
+  if (home.sleeps) known.push([home.sleeps, home.sleeps === 1 ? 'guest' : 'guests']);
+  if (!known.length) return null;
   return (
-    <iframe
-      src={embedUrl(home.listingId)}
-      title={`${home.title} on Airbnb`}
-      loading="lazy"
-      referrerPolicy="no-referrer"
-      sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-      className={cn('border-0 bg-white', className)}
-    />
+    <ul className="sizes">
+      {known.map(([value, label]) => (
+        <li key={label}>
+          <b>{value}</b> {label}
+        </li>
+      ))}
+    </ul>
   );
 }
 
+/** Airbnb's own card. Stands in for the photos of a home we only have a link and a name for. */
+export function Embed({ home, className }: { home: Facts; className?: string }) {
+  if (!home.listingId) return <Cover width={480} className="absolute inset-0 size-full" />;
+  return (
+    <div className={cn('embed', className)}>
+      <iframe
+        src={embedUrl(home.listingId)}
+        title={`${home.title} on Airbnb`}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+      />
+    </div>
+  );
+}
+
+type CoverProps = {
+  url?: string | null;
+  width: 240 | 480 | 720 | 960;
+  className?: string;
+  eager?: boolean;
+  /** For the big photo on a card: how wide it's drawn, so sharp screens can ask for more. */
+  sizes?: string;
+};
+
 /** A listing photo that turns into a plain tile when there isn't one, or it stops loading. */
-export function Cover({ url, width, className, eager }: { url?: string | null; width: 240 | 480 | 720 | 960; className?: string; eager?: boolean }) {
+export function Cover({ url, width, className, eager, sizes }: CoverProps) {
   const [broken, setBroken] = useState<string | null>(null);
   if (!url || broken === url) {
     return (
@@ -85,6 +112,8 @@ export function Cover({ url, width, className, eager }: { url?: string | null; w
   return (
     <img
       src={photo(url, width)}
+      srcSet={sizes ? photoSet(url) : undefined}
+      sizes={sizes}
       alt=""
       loading={eager ? 'eager' : 'lazy'}
       decoding="async"

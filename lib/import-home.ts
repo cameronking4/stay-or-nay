@@ -11,6 +11,7 @@ import {
   tidy,
   type PageParts,
 } from './airbnb';
+import { located, NOWHERE } from './areas';
 import type { Db } from './db';
 import { AppError } from './errors';
 import { LIMITS } from './limits';
@@ -24,7 +25,7 @@ export type ImportInput = {
   /** Sent by the bookmarklet, which reads the page in the person's own browser. */
   page?: PageParts;
   /** What someone typed when Airbnb didn't answer. */
-  manual?: { title: string };
+  manual?: { title: string; area?: string };
 };
 
 export type Imported = { facts: Facts; stay: Stay };
@@ -53,15 +54,16 @@ export async function importHome(db: Db, input: ImportInput, fetcher?: Fetch): P
 
   // Used for this trip only and never cached, because the person's browser could send anything.
   const fromBrowser = input.page && isAbout(id, input.page) ? factsFromPage(id, input.page) : null;
-  if (fromBrowser) return { facts: fromBrowser, stay };
+  if (fromBrowser) return { facts: await located(db, fromBrowser), stay };
 
   const known = await cached(db, id);
-  if (known?.fresh) return { facts: known.facts, stay };
+  if (known?.fresh) return { facts: await located(db, known.facts), stay };
 
   const result = await fetchListing(id, fetcher);
   if (result.ok) {
-    await remember(db, result.facts);
-    return { facts: result.facts, stay };
+    const facts = await located(db, result.facts);
+    await remember(db, facts);
+    return { facts, stay };
   }
   if (result.why === 'gone') throw new AppError('gone', 422, 'Airbnb says this home is no longer listed.');
   if (known) return { facts: known.facts, stay };
@@ -69,7 +71,8 @@ export async function importHome(db: Db, input: ImportInput, fetcher?: Fetch): P
   const line = parseShareLine(input.text);
   const typed = input.manual ? tidy(input.manual.title, LIMITS.title) : null;
   if (typed) {
-    return { facts: { ...EMPTY, ...line, listingId: id, url: listingUrl(id), title: typed }, stay };
+    const neighborhood = tidy(input.manual?.area ?? '', LIMITS.area);
+    return { facts: { ...EMPTY, ...line, listingId: id, url: listingUrl(id), title: typed, neighborhood }, stay };
   }
   throw new AppError('needs_name', 422, "Airbnb didn't answer. Give it a name and it still goes on the list.", {
     listingId: id,
@@ -90,6 +93,7 @@ const EMPTY: Omit<Facts, 'listingId' | 'url' | 'title'> = {
   photos: [],
   lat: null,
   lng: null,
+  ...NOWHERE,
 };
 
 async function cached(db: Db, id: string): Promise<{ facts: Facts; fresh: boolean } | null> {

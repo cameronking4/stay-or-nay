@@ -22,6 +22,8 @@ const policy = [
 const config: NextConfig = {
   poweredByHeader: false,
   devIndicators: false,
+  // Without this, `next dev` only works on the machine it runs on.
+  allowedDevOrigins: process.env.DEV_HOSTS?.split(',').map((host) => host.trim()),
   // `next dev` keeps a short note about its bundled docs in AGENTS.md. That one is useful; the upgrade reminders aren't.
   experimental: { agentUpgrade: false },
   // Local development only. Vercel uses Postgres, so leave the bundled database out of the functions.

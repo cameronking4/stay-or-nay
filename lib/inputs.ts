@@ -46,7 +46,7 @@ export const importInput = z.object({
       jsonLd: z.array(z.string().max(60_000)).max(6).optional(),
     })
     .optional(),
-  manual: z.object({ title: z.string().min(1).max(500) }).optional(),
+  manual: z.object({ title: z.string().min(1).max(500), area: z.string().max(500).optional() }).optional(),
 });
 
 export const newHome = importInput.extend({ note: line(LIMITS.note).nullish() });

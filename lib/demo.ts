@@ -1,91 +1,6 @@
+import { HOMES } from './demo-homes';
 import { applyVote } from './rank';
-import { STAY, type Home, type Trip, type VoteValue } from './types';
-
-/** Made-up homes with generated photos, so anyone can try the app without a trip, a link or a database. */
-const photos = (name: string) => [1, 2, 3].map((n) => `/demo/${name}-${n}.webp`);
-
-const HOMES: Omit<Home, 'id' | 'listingId' | 'url' | 'addedAt' | 'myVote' | 'myVotedAt' | 'votes' | 'lat' | 'lng'>[] = [
-  {
-    title: 'The Black A-frame',
-    kind: 'Cabin',
-    area: 'Copper Flats',
-    rating: 4.97,
-    reviews: 312,
-    bedrooms: 2,
-    beds: 3,
-    baths: 1,
-    sleeps: 5,
-    blurb: 'A glass-front cabin between the boulders, with a plunge pool and nothing else for a mile. Bring firewood and look up.',
-    photos: photos('aframe'),
-    note: 'The stars out here!!',
-    addedBy: 'theo',
-    addedByName: 'Theo',
-  },
-  {
-    title: 'Cedar House on Mirror Lake',
-    kind: 'Home',
-    area: 'Mirror Lake',
-    rating: 4.92,
-    reviews: 188,
-    bedrooms: 3,
-    beds: 5,
-    baths: 2,
-    sleeps: 8,
-    blurb: 'Your own dock, a screened porch with a table for ten, and two kayaks under the stairs.',
-    photos: photos('lake'),
-    note: null,
-    addedBy: 'you',
-    addedByName: 'You',
-  },
-  {
-    title: 'Foundry Loft with a Roof Deck',
-    kind: 'Loft',
-    area: 'Old Foundry',
-    rating: 4.88,
-    reviews: 540,
-    bedrooms: 1,
-    beds: 2,
-    baths: 1.5,
-    sleeps: 4,
-    blurb: 'Brick, steel and morning light, four blocks from the night market. The roof deck is all yours.',
-    photos: photos('loft'),
-    note: null,
-    addedBy: 'maya',
-    addedByName: 'Maya',
-  },
-  {
-    title: 'Dune Road Bungalow',
-    kind: 'Bungalow',
-    area: 'Dune Road',
-    rating: 4.95,
-    reviews: 97,
-    bedrooms: 2,
-    beds: 3,
-    baths: 1,
-    sleeps: 6,
-    blurb: 'Three minutes to the sand by boardwalk. Rinse off in the outdoor shower, then nap with the doors open.',
-    photos: photos('coast'),
-    note: 'Outdoor shower, enough said',
-    addedBy: 'maya',
-    addedByName: 'Maya',
-  },
-  {
-    title: 'Stone Farmhouse in the Vines',
-    kind: 'Farm stay',
-    area: 'Olive Hill',
-    rating: 5,
-    reviews: 41,
-    bedrooms: 4,
-    beds: 6,
-    baths: 3,
-    sleeps: 10,
-    blurb: 'A long kitchen table, copper pans and a tub by the window. The owners leave wine from the rows outside.',
-    photos: photos('farm'),
-    note: null,
-    addedBy: 'you',
-    addedByName: 'You',
-  },
-];
+import { STAY, type Trip, type VoteValue } from './types';
 
 /** How the other two voted, in the order of the homes above. */
 const VOTES: Record<string, VoteValue[]> = { maya: [2, 3, 1, 2, 2], theo: [3, 2, 2, 1, 2] };
@@ -114,8 +29,6 @@ export const demoTrip = (): Trip => ({
     listingId: '',
     url: 'https://www.airbnb.com',
     addedAt: '',
-    lat: null,
-    lng: null,
     myVote: 0,
     myVotedAt: null,
     votes: null,

@@ -1,13 +1,14 @@
 'use client';
 
 import { Info, Undo2 } from 'lucide-react';
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
+import { useCallback, useDeferredValue, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
+import { afterPaint } from '@/lib/after-paint';
 import { cn } from '@/lib/utils';
 import { load, save } from '@/lib/local';
 import { deckOrder } from '@/lib/rank';
 import { toast } from '@/lib/toast';
 import { NAY, STAR, STAY, type Home, type Trip, type VoteValue } from '@/lib/types';
-import { recall, SwipeCard, toss, type Cast } from './swipe-card';
+import { SwipeCard, toss, type Cast } from './swipe-card';
 import { Tip } from './ui/tip';
 import { HeartIcon, NayIcon, StarIcon } from './vote-icons';
 
@@ -33,6 +34,7 @@ export function Deck({ trip, onVote, onDetails, onHold, keys, ref }: Props) {
   const [gone, setGone] = useState<string[]>([]);
   const [back, setBack] = useState<{ id: string; from: VoteValue } | null>(null);
   const [page, setPage] = useState({ id: '', index: 0 });
+  const [mapId, setMapId] = useState<string | null>(null);
   const [hit, setHit] = useState<Cast | null>(null);
   const [said, setSaid] = useState('');
   // What you swiped since the page opened, so undo never depends on whose clock is right.
@@ -47,7 +49,16 @@ export function Deck({ trip, onVote, onDetails, onHold, keys, ref }: Props) {
   }, [order, homes, trip]);
   if (pile.length !== order.length || pile.some((id, i) => id !== order[i])) setOrder(pile);
 
+  // The other homes on a map can wait a moment. Dealing the next card can't.
+  const around = useDeferredValue(trip.homes);
+  const me = trip.members.length > 1 ? trip.me : null;
+
   const top = homes.get(pile[0] ?? '');
+  /** The home that's on its way out, until the next one is on top. */
+  const leaving = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    leaving.current = null;
+  }, [top?.id]);
   const index = page.id === top?.id ? page.index : 0;
   const swiped = useMemo(
     () =>
@@ -59,36 +70,31 @@ export function Deck({ trip, onVote, onDetails, onHold, keys, ref }: Props) {
 
   const cast = useCallback(
     (home: Home, value: Cast, dx = 0, dy = 0) => {
+      if (leaving.current === home.id) return;
+      leaving.current = home.id;
       const card = stack.current?.querySelector<HTMLElement>(`[data-home="${home.id}"]`);
-      if (card) toss(card, value, dx, dy);
-      stack.current?.style.setProperty('--pull', '0');
+      if (stack.current && card) toss(stack.current, card, value, dx, dy);
       navigator.vibrate?.(value === NAY ? 8 : 14);
-      setGone((ids) => [...ids.filter((id) => id !== home.id), home.id]);
-      setTimeout(() => setGone((ids) => ids.filter((id) => id !== home.id)), 640);
-      setHit(value);
-      setTimeout(() => setHit(null), 160);
-      setSaid(`${WORDS[value]}: ${home.title}`);
-      history.current.push(home.id);
-      onVote(home, value);
+      afterPaint(() => {
+        setGone((ids) => [...ids.filter((id) => id !== home.id), home.id]);
+        setTimeout(() => setGone((ids) => ids.filter((id) => id !== home.id)), 640);
+        setHit(value);
+        setTimeout(() => setHit(null), 160);
+        setSaid(`${WORDS[value]}: ${home.title}`);
+        history.current.push(home.id);
+        onVote(home, value);
+      });
     },
     [onVote],
   );
 
-  const flip = useCallback((home: Home, step: 1 | -1) => {
-    const total = home.photos.length;
-    if (!total) return;
-    setPage((now) => {
-      const next = (now.id === home.id ? now.index : 0) + step;
-      return { id: home.id, index: next >= total ? 0 : Math.max(0, next) };
-    });
-  }, []);
+  const flip = useCallback((home: Home, to: number) => setPage({ id: home.id, index: to }), []);
+  const showMap = useCallback((home: Home, open: boolean) => setMapId(open ? home.id : null), []);
 
   const undo = () => {
     const recent = homes.get(history.current.pop() ?? '');
     const last = recent?.myVote ? recent : swiped.at(-1);
     if (!last) return;
-    const card = stack.current?.querySelector<HTMLElement>(`[data-home="${last.id}"]`);
-    if (card) recall(card);
     setBack({ id: last.id, from: last.myVote });
     setGone((ids) => ids.filter((id) => id !== last.id));
     setOrder([last.id, ...pile]);
@@ -105,24 +111,27 @@ export function Deck({ trip, onVote, onDetails, onHold, keys, ref }: Props) {
 
   useImperativeHandle(ref, () => ({ cast: (value) => top && cast(top, value) }), [cast, top]);
 
+  // An effect event always sees the card that's on top now, however fast the keys come.
+  const press = useEffectEvent((event: KeyboardEvent) => {
+    const target = event.target as HTMLElement;
+    if (event.metaKey || event.ctrlKey || event.altKey || target.matches('input,textarea,[role="tab"]')) return;
+    const vote = { ArrowLeft: NAY, ArrowRight: STAY, ArrowUp: STAR }[event.key] as Cast | undefined;
+    const space = event.key === ' ' && !target.matches('button,a');
+    if (vote && top) {
+      if (!event.repeat) cast(top, vote);
+    } else if (event.key === 'Backspace' || event.key === 'z') undo();
+    else if (event.key === 'i' && top) onDetails(top);
+    else if ((space || event.key === 'ArrowDown') && top?.photos.length) flip(top, (index + 1) % top.photos.length);
+    else if (event.key === 'm' && top) showMap(top, mapId !== top.id);
+    else return;
+    event.preventDefault();
+  });
   useEffect(() => {
     if (!keys) return;
-    const press = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement;
-      if (event.metaKey || event.ctrlKey || event.altKey || target.matches('input,textarea,[role="tab"]')) return;
-      const vote = { ArrowLeft: NAY, ArrowRight: STAY, ArrowUp: STAR }[event.key] as Cast | undefined;
-      const space = event.key === ' ' && !target.matches('button,a');
-      if (vote && top) {
-        if (!event.repeat) cast(top, vote);
-      } else if (event.key === 'Backspace' || event.key === 'z') undo();
-      else if (event.key === 'i' && top) onDetails(top);
-      else if ((space || event.key === 'ArrowDown') && top) flip(top, 1);
-      else return;
-      event.preventDefault();
-    };
-    window.addEventListener('keydown', press);
-    return () => window.removeEventListener('keydown', press);
-  });
+    const listen = (event: KeyboardEvent) => press(event);
+    window.addEventListener('keydown', listen);
+    return () => window.removeEventListener('keydown', listen);
+  }, [keys]);
 
   const cards = [
     ...gone.filter((id) => !pile.includes(id)).map((id) => ({ id, place: 'gone' as const })),
@@ -139,14 +148,18 @@ export function Deck({ trip, onVote, onDetails, onHold, keys, ref }: Props) {
             home && (
               <SwipeCard
                 key={id}
+                tripId={trip.id}
                 home={home}
+                homes={around}
                 place={place}
-                index={place === 0 ? index : 0}
-                finder={trip.members.length < 2 ? null : home.addedBy === trip.me ? 'Your find' : `${home.addedByName || 'Someone'}'s find`}
+                index={page.id === id ? page.index : 0}
+                mapOpen={mapId === id}
+                me={me}
                 stack={stack}
                 returning={back?.id === id ? back.from : undefined}
                 onCast={cast}
                 onFlip={flip}
+                onMap={showMap}
                 onDetails={onDetails}
                 onGrab={onHold}
               />
@@ -171,9 +184,7 @@ export function Deck({ trip, onVote, onDetails, onHold, keys, ref }: Props) {
           <Info size={20} />
         </Act>
       </div>
-      <p className="hidden pb-2.5 text-[13px] text-muted-foreground min-[900px]:block">
-        Arrow keys: left is nay, right is stay, up is your top pick. Space flips photos.
-      </p>
+      <Keys />
       <p className="sr-only" aria-live="polite">
         {said}
       </p>
@@ -209,6 +220,26 @@ function Act({
         {...props}
       />
     </Tip>
+  );
+}
+
+/** On a laptop the keyboard is faster than the mouse, so say what the keys do. */
+function Keys() {
+  const keys: [string, string][] = [
+    ['←', 'Nay'],
+    ['→', 'Stay'],
+    ['↑', 'Top pick'],
+    ['Space', 'Photos'],
+    ['M', 'Map'],
+  ];
+  return (
+    <ul className="keys" aria-label="Keyboard shortcuts">
+      {keys.map(([key, does]) => (
+        <li key={key}>
+          <kbd>{key}</kbd> {does}
+        </li>
+      ))}
+    </ul>
   );
 }
 

@@ -29,6 +29,9 @@ export function listing(id: string, over: Partial<Facts> = {}): Facts {
     photos: [`https://a0.muscache.com/im/pictures/${id}.jpg`],
     lat: 45.1,
     lng: -121.2,
+    neighborhood: null,
+    eat: null,
+    station: null,
     ...over,
   };
 }

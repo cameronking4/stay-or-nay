@@ -23,6 +23,48 @@ export type Facts = {
   photos: string[];
   lat: number | null;
   lng: number | null;
+} & Where;
+
+/** What's around a spot. As exact as Airbnb makes it, so give or take 150 m. */
+export type Area = {
+  /** Names this part of town could go by, most likely first. */
+  parts: Part[];
+  /** Restaurants, cafes and bars within a ten minute walk. */
+  eat: number;
+  /** The nearest station you could walk to. */
+  station: string | null;
+  map: AreaMap;
+};
+
+export type Part = { name: string; away: number };
+
+/** SVG paths around the pin, which sits at 0,0. In quarter pixels, so 4 is 1px on the card. */
+export type AreaMap = {
+  /** Metres per pixel. */
+  scale: number;
+  water: string;
+  green: string;
+  sand: string;
+  runway: string;
+  /** Small streets, only close to the pin. */
+  street: string;
+  road: string;
+  highway: string;
+  labels: MapLabel[];
+};
+
+/** In pixels from the pin. */
+export type MapLabel = { text: string; x: number; y: number; kind: 'big' | 'small' | 'water' | 'green' };
+
+/** An area as one home sees it. */
+export type HomeArea = Where & { map: AreaMap };
+
+/** What the map told us about a home. All null when we have no spot, or the map didn't answer. */
+export type Where = {
+  /** The part of town. Null when the town says it all. */
+  neighborhood: string | null;
+  eat: number | null;
+  station: string | null;
 };
 
 export type Stay = {

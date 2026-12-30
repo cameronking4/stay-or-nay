@@ -6,7 +6,7 @@ import type { Db, Query } from './db';
 import { AppError, notFound, notMember, notOwner } from './errors';
 import { newId, newTripId } from './ids';
 import { LIMITS } from './limits';
-import { STAR, STAY, type Facts, type Home, type Invite, type Stay, type Trip, type TripSummary, type VoteValue } from './types';
+import { STAR, STAY, type Facts, type Home, type Invite, type Stay, type Trip, type TripSummary, type VoteValue, type Where } from './types';
 
 type Snapshot = {
   id: string;
@@ -320,6 +320,22 @@ export const setWinner = (db: Db, tripId: string, userId: string, homeId: string
     }
     await query('update trips set winner_id = $2 where id = $1', [tripId, homeId]);
   });
+
+/** What the trip knows about one home, for someone who's in it. */
+export async function getFacts(db: Db, tripId: string, userId: string, homeId: string): Promise<Facts> {
+  const [row] = await db.query<{ facts: Facts | null }>(
+    `select h.facts from members m left join homes h on h.trip_id = m.trip_id and h.id = $3
+     where m.trip_id = $1 and m.user_id = $2`,
+    [tripId, userId, homeId],
+  );
+  if (!row) throw notMember();
+  if (!row.facts) throw homeGone();
+  return row.facts;
+}
+
+/** Fills in what the map found out after the home was added. Nobody needs a nudge about it, so the version stays. */
+export const setWhere = (db: Db, homeId: string, { neighborhood, eat, station }: Where) =>
+  db.query('update homes set facts = facts || $2::jsonb where id = $1', [homeId, JSON.stringify({ neighborhood, eat, station })]);
 
 const homeGone = () => new AppError('home_gone', 404, 'That home was taken off the list.');
 

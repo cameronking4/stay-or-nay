@@ -1,33 +1,40 @@
 'use client';
 
-import { memo, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from 'react';
-import { cn, photo } from '@/lib/utils';
+import { memo, startTransition, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from 'react';
+import { afterPaint } from '@/lib/after-paint';
+import { useArea } from '@/lib/use-area';
+import { cn } from '@/lib/utils';
 import { NAY, STAR, STAY, type Home, type VoteValue } from '@/lib/types';
-import { Cover, Embed, Rating, Stats, where } from './home-bits';
+import { CardFace, fetchPhoto } from './card-face';
 import { StarIcon } from './vote-icons';
 
 export type Cast = Exclude<VoteValue, 0>;
 
 type Props = {
+  tripId: string;
   home: Home;
+  /** Every home in the trip, for the map. */
+  homes: Home[];
   /** 0 is the card you can swipe. 1 and 2 peek out behind it. */
   place: 0 | 1 | 2 | 'gone';
   /** Which photo is showing. */
   index: number;
-  /** Whose find it is, or null when you're planning alone. */
-  finder: string | null;
+  /** The map and the photo have swapped places. */
+  mapOpen: boolean;
+  /** Your id, or null when you're planning alone and there's no point in saying who found it. */
+  me: string | null;
   stack: RefObject<HTMLDivElement | null>;
   /** Set when the card is coming back after an undo: where it flew off to. */
   returning: VoteValue | undefined;
   onCast: (home: Home, value: Cast, dx: number, dy: number) => void;
-  onFlip: (home: Home, step: 1 | -1) => void;
+  onFlip: (home: Home, to: number) => void;
+  onMap: (home: Home, open: boolean) => void;
   onDetails: (home: Home) => void;
   onGrab: (held: boolean) => void;
 };
 
 type Grab = {
   id: number;
-  target: Element;
   x0: number;
   y0: number;
   x: number;
@@ -38,28 +45,47 @@ type Grab = {
   vx: number;
   vy: number;
   moved: boolean;
+  /** How wide the card is. */
+  wide: number;
   /** Cards held near the bottom tip the other way, like a real one would. */
   side: 1 | -1;
 };
 
 /**
- * One card. While a finger is on it, everything is written straight to the element's style,
- * so React never renders in the middle of a drag.
+ * One card in the pile: the gesture, and the stamps that come up with it. While a finger is on it,
+ * everything is written straight to the element's style, so React never renders in the middle of a
+ * drag. What's on the card is in CardFace, which has nothing to do when the pile moves up.
  */
 export const SwipeCard = memo(function SwipeCard({
+  tripId,
   home,
+  homes,
   place,
   index,
-  finder,
+  mapOpen,
+  me,
   stack,
   returning,
   onCast,
   onFlip,
+  onMap,
   onDetails,
   onGrab,
 }: Props) {
   const card = useRef<HTMLElement>(null);
   const grab = useRef<Grab | null>(null);
+  const dragged = useRef(false);
+  const area = useArea(tripId, home);
+  const filled = useFilled(place);
+
+  useLayoutEffect(() => {
+    const el = card.current;
+    if (!el) return;
+    // It may have come up to meet a swipe. From here its new place says where it goes.
+    el.style.removeProperty('--pull');
+    // Back on the pile while it was still on its way out: after an undo, or a vote that didn't take.
+    if (place !== 'gone' && el.dataset.leaving !== undefined) recall(el);
+  }, [place]);
 
   // Slide back in from the side it left on.
   useLayoutEffect(() => {
@@ -73,25 +99,24 @@ export const SwipeCard = memo(function SwipeCard({
     // Only on arrival. `returning` never changes while the card is on screen.
   }, []);
 
+  const coming = place === 0 ? home.photos[index + 1] : undefined;
+  useEffect(() => {
+    if (coming) fetchPhoto(coming);
+  }, [coming]);
+
   const paint = (dx: number, dy: number) => {
     const up = dy < -30 && Math.abs(dx) < 70;
-    const ink = (value: number) => String(Math.min(1, Math.max(0, value)));
-    stamp(card.current, up ? '0' : ink((dx - 18) / 80), up ? '0' : ink((-dx - 18) / 80), up ? ink((-dy - 30) / 70) : '0');
-    stack.current?.style.setProperty('--pull', String(Math.min(1, Math.hypot(dx, dy) / 150)));
-  };
-
-  const letGo = () => {
-    grab.current = null;
-    delete stack.current?.dataset.dragging;
-    onGrab(false);
+    const ink = (value: number) => Math.min(1, Math.max(0, value));
+    stamp(card.current, up ? 0 : ink((dx - 18) / 80), up ? 0 : ink((-dx - 18) / 80), up ? ink((-dy - 30) / 70) : 0);
+    pullUp(stack.current, Math.min(1, Math.hypot(dx, dy) / 150));
   };
 
   const down = (event: PointerEvent<HTMLElement>) => {
-    if (place !== 0 || grab.current || event.button) return;
+    dragged.current = false;
+    if (place !== 0 || grab.current || event.button || event.currentTarget.dataset.leaving !== undefined) return;
     const box = event.currentTarget.getBoundingClientRect();
     grab.current = {
       id: event.pointerId,
-      target: event.target as Element,
       x0: event.clientX,
       y0: event.clientY,
       x: event.clientX,
@@ -102,13 +127,9 @@ export const SwipeCard = memo(function SwipeCard({
       vx: 0,
       vy: 0,
       moved: false,
+      wide: box.width,
       side: event.clientY > box.top + box.height * 0.62 ? -1 : 1,
     };
-    try {
-      event.currentTarget.setPointerCapture(event.pointerId);
-    } catch {
-      // Test tools send pointers the browser doesn't know about.
-    }
   };
 
   const move = (event: PointerEvent<HTMLElement>) => {
@@ -118,9 +139,17 @@ export const SwipeCard = memo(function SwipeCard({
     now.dy = event.clientY - now.y0;
     if (!now.moved) {
       if (Math.hypot(now.dx, now.dy) < 7) return;
+      // The mouse let go somewhere we couldn't hear it.
+      if (event.pointerType === 'mouse' && !event.buttons) return void (grab.current = null);
       now.moved = true;
       if (stack.current) stack.current.dataset.dragging = '';
-      onGrab(true);
+      afterPaint(() => onGrab(true));
+      // Not before, or a tap would never reach the buttons on the card.
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // Test tools send pointers the browser doesn't know about.
+      }
     }
     const elapsed = Math.max(1, event.timeStamp - now.at);
     now.vx = 0.7 * now.vx + (0.3 * (event.clientX - now.x)) / elapsed;
@@ -129,37 +158,47 @@ export const SwipeCard = memo(function SwipeCard({
     now.y = event.clientY;
     now.at = event.timeStamp;
     const y = now.dy > 0 ? now.dy * 0.35 : now.dy * 0.85;
-    event.currentTarget.style.transform = `translate(${now.dx}px, ${y}px) rotate(${(now.side * now.dx) / 22}deg)`;
+    // A wide card tips less for the same pull.
+    const tilt = (now.side * now.dx * 16) / now.wide;
+    event.currentTarget.style.transform = `translate(${now.dx}px, ${y}px) rotate(${tilt}deg)`;
     paint(now.dx, now.dy);
   };
 
   const up = (event: PointerEvent<HTMLElement>) => {
     const now = grab.current;
     if (!now || now.id !== event.pointerId) return;
-    const { dx, dy, vx, vy, moved, target } = now;
-    letGo();
-    const cancelled = event.type === 'pointercancel';
-    if (!moved) {
-      if (cancelled) return;
-      if (target.closest('.swipe-body')) return onDetails(home);
-      const box = event.currentTarget.getBoundingClientRect();
-      const inPhoto = window.innerWidth >= 900 ? box.width * 0.64 : box.width;
-      return onFlip(home, event.clientX - box.left > inPhoto * 0.36 ? 1 : -1);
+    grab.current = null;
+    if (!now.moved) return;
+    dragged.current = true;
+    delete stack.current?.dataset.dragging;
+    afterPaint(() => onGrab(false));
+    const { dx, dy, vx, vy } = now;
+    if (event.type !== 'pointercancel') {
+      const far = Math.min(120, now.wide * 0.28);
+      if ((dy < -95 && Math.abs(dx) < 75) || (vy < -0.7 && dy < -45 && Math.abs(dx) < 60)) return onCast(home, STAR, dx, dy);
+      if (Math.abs(dx) > far || (Math.abs(vx) > 0.55 && Math.abs(dx) > 34 && vx * dx > 0)) return onCast(home, dx > 0 ? STAY : NAY, dx, dy);
     }
-    const far = Math.min(120, event.currentTarget.offsetWidth * 0.28);
-    const flungUp = (dy < -95 && Math.abs(dx) < 75) || (vy < -0.7 && dy < -45 && Math.abs(dx) < 60);
-    const flungAside = Math.abs(dx) > far || (Math.abs(vx) > 0.55 && Math.abs(dx) > 34 && vx * dx > 0);
-    if (!cancelled && flungUp) return onCast(home, STAR, dx, dy);
-    if (!cancelled && flungAside) return onCast(home, dx > 0 ? STAY : NAY, dx, dy);
     event.currentTarget.style.transform = '';
     paint(0, 0);
   };
 
-  const photos = home.photos;
+  /** Letting go of a drag also counts as a click to the browser. Not to us. */
+  const settle = (event: MouseEvent) => {
+    if (!dragged.current) return;
+    dragged.current = false;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  const hasMap = home.lat != null && home.lng != null && area !== null;
+  const swapped = hasMap && mapOpen;
+
   return (
     <article
       ref={card}
       data-home={home.id}
+      data-map={hasMap ? (swapped ? 'open' : 'side') : undefined}
+      data-more={home.photos.length > 1 ? '' : undefined}
       aria-label={home.title}
       inert={place !== 0}
       className={cn('swipe', place === 'gone' ? 'gone' : `at-${place}`)}
@@ -167,46 +206,13 @@ export const SwipeCard = memo(function SwipeCard({
       onPointerMove={move}
       onPointerUp={up}
       onPointerCancel={up}
+      onClickCapture={settle}
     >
-      <div className="swipe-photo" data-empty={photos.length ? undefined : ''}>
-        {photos.length ? <Slide urls={photos} index={index} /> : <Embed home={home} className="pointer-events-none absolute inset-x-0 top-1/2 h-[400px] max-h-full w-full -translate-y-1/2" />}
-        {photos.length > 1 && (
-          <div className="absolute inset-x-3.5 top-2.5 z-1 flex gap-1" aria-hidden="true">
-            {photos.map((url, i) => (
-              <i key={url} className={cn('h-[3px] flex-1 rounded-sm', i <= index ? 'bg-white' : 'bg-white/45')} />
-            ))}
-          </div>
-        )}
-        {finder && (
-          <span className="absolute bottom-3 left-3 z-1 max-w-[70%] truncate rounded-lg bg-black/64 px-2.5 py-1 text-[13px] text-white">
-            {finder}
-          </span>
-        )}
-      </div>
-      <div className="swipe-body">
-        <div className="flex items-baseline gap-2.5 min-[900px]:flex-col min-[900px]:gap-1.5">
-          <h2 className="line-clamp-2 min-w-0 flex-1 text-xl min-[900px]:line-clamp-3 min-[900px]:text-[27px]">{home.title}</h2>
-          <Rating home={home} />
-        </div>
-        {where(home) && <p className="mt-0.5 text-sm text-muted-foreground min-[900px]:mt-1.5 min-[900px]:text-[15px]">{where(home)}</p>}
-        {home.note && (
-          <p className="mt-2 line-clamp-2 text-[15px] leading-snug font-medium">
-            {home.addedByName ? `${home.addedByName}: ` : ''}
-            {home.note}
-          </p>
-        )}
-        {home.blurb && (
-          <p
-            className={cn(
-              'tall mt-2 text-[15px] leading-[1.38] text-pretty min-[900px]:mt-4 min-[900px]:line-clamp-6',
-              home.note ? 'line-clamp-1' : 'line-clamp-2',
-            )}
-          >
-            {home.blurb}
-          </p>
-        )}
-        <Stats home={home} className="mt-[11px] pt-2.5 min-[900px]:mt-[22px] min-[900px]:pt-[18px]" />
-      </div>
+      {filled && (
+        <CardFace home={home} homes={homes} area={area} hasMap={hasMap} swapped={swapped} index={index} me={me} onFlip={onFlip} onMap={onMap} onDetails={onDetails} />
+      )}
+      <i className="tint yes" />
+      <i className="tint no" />
       <span className="stamp yes">Stay</span>
       <span className="stamp no">Nay</span>
       <span className="stamp star">
@@ -217,59 +223,53 @@ export const SwipeCard = memo(function SwipeCard({
   );
 });
 
-/** Keeps the old photo up until the next one has loaded, and loads one ahead. */
-function Slide({ urls, index }: { urls: string[]; index: number }) {
-  const [shown, setShown] = useState(index);
+/** The third card only shows its edge, so what's on it can wait until nothing is moving. */
+function useFilled(place: Props['place']): boolean {
+  const [filled, setFilled] = useState(place !== 2);
   useEffect(() => {
-    let current = true;
-    const fetchPhoto = (i: number) => {
-      const url = urls[i];
-      if (!url) return null;
-      const image = new Image();
-      image.referrerPolicy = 'no-referrer';
-      image.src = photo(url, 960);
-      return image;
-    };
-    const wanted = fetchPhoto(index);
-    // Show it either way. A broken photo should look skipped, not stuck.
-    const show = () => current && setShown(index);
-    if (!wanted || wanted.complete) show();
-    else wanted.onload = wanted.onerror = show;
-    if (index > 0) fetchPhoto(index + 1);
-    return () => {
-      current = false;
-    };
-  }, [urls, index]);
-  return <Cover key={urls[shown]} url={urls[shown]} width={960} eager className="absolute inset-0 size-full" />;
+    if (filled) return;
+    const timer = setTimeout(() => startTransition(() => setFilled(true)), 600);
+    return () => clearTimeout(timer);
+  }, [filled]);
+  return filled || place !== 2;
 }
 
-const stamp = (card: HTMLElement | null, yes: string, no: string, star: string) => {
-  const [a, b, c] = card?.querySelectorAll<HTMLElement>('.stamp') ?? [];
-  if (a && b && c) [a.style.opacity, b.style.opacity, c.style.opacity] = [yes, no, star];
+/** How far each stamp has come up, from 0 to 1. */
+const stamp = (card: HTMLElement | null, yes: number, no: number, star: number) => {
+  const set = (name: string, value: number) =>
+    card?.querySelectorAll<HTMLElement>(name).forEach((el) => {
+      el.style.opacity = String(value);
+      if (el.matches('.stamp')) el.style.scale = String(0.82 + 0.18 * value);
+    });
+  set(':scope > .yes', yes);
+  set(':scope > .no', no);
+  set(':scope > .star', star);
 };
+
+/** How far the next card has come up to take the top one's place, from 0 to 1. */
+const pullUp = (stack: HTMLElement | null, amount: number) =>
+  stack?.querySelector<HTMLElement>(':scope > .at-1')?.style.setProperty('--pull', String(amount));
 
 const offstage = (value: VoteValue) =>
   value === STAR ? 'translateY(-110%)' : `translateX(${value === NAY ? -120 : 120}%) rotate(${value === NAY ? -16 : 16}deg)`;
 
-/** Sends a card flying. From a button there's no drag to follow through, so the stamp shows for a beat first. */
-export function toss(card: HTMLElement, value: Cast, dx: number, dy: number): void {
-  stamp(card, value === STAY ? '1' : '0', value === NAY ? '1' : '0', value === STAR ? '1' : '0');
+/** Sends a card flying and brings the next one up. From a button there's no drag to follow through, so the stamp shows for a beat first. */
+export function toss(stack: HTMLElement, card: HTMLElement, value: Cast, dx: number, dy: number): void {
   const away = window.innerWidth / 2 + card.offsetWidth;
-  const to =
+  stamp(card, value === STAY ? 1 : 0, value === NAY ? 1 : 0, value === STAR ? 1 : 0);
+  card.style.transition = `transform .42s cubic-bezier(.35,.4,.5,1) ${dx || dy ? 0 : 90}ms`;
+  card.style.transform =
     value === STAR
       ? `translate(${dx}px, ${-window.innerHeight * 1.15}px)`
       : `translate(${value === STAY ? away : -away}px, ${dy * 0.6 + 30}px) rotate(${value === STAY ? 20 : -20}deg)`;
-  const fly = () => {
-    card.style.transition = 'transform .42s cubic-bezier(.35,.4,.5,1)';
-    card.style.transform = to;
-  };
-  if (dx || dy) requestAnimationFrame(fly);
-  else setTimeout(fly, 90);
+  // Too late to catch it, even before React has caught up.
+  card.dataset.leaving = '';
+  pullUp(stack, 1);
 }
 
-/** Brings back a card that was still on its way out. */
-export function recall(card: HTMLElement): void {
-  stamp(card, '0', '0', '0');
+function recall(card: HTMLElement): void {
+  stamp(card, 0, 0, 0);
+  delete card.dataset.leaving;
   card.style.transition = '';
   card.style.transform = '';
 }

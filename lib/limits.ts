@@ -7,6 +7,7 @@ export const LIMITS = {
   userName: 24,
   note: 140,
   title: 120,
+  area: 60,
   blurb: 320,
   guests: 30,
   /** Links accepted from one paste. */

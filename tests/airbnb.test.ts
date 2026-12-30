@@ -171,6 +171,9 @@ describe('reading a listing page', () => {
       photos: ['https://a0.muscache.com/im/pictures/one.jpg', 'https://a0.muscache.com/im/pictures/two.jpg'],
       lat: 45.123,
       lng: -121.456,
+      neighborhood: null,
+      eat: null,
+      station: null,
     });
   });
 

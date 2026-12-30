@@ -5,12 +5,13 @@ import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { formatStay } from '@/lib/dates';
 import { LIMITS } from '@/lib/limits';
+import { place } from '@/lib/place';
 import { STAR, STAY, type Home } from '@/lib/types';
 import type { Import, Imports } from '@/lib/use-imports';
 import type { TripApi } from '@/lib/use-trip';
 import { cn, count } from '@/lib/utils';
 import { AddBox } from './add-box';
-import { Cover, sizes, stars, where } from './home-bits';
+import { Cover, sizes, stars } from './home-bits';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { iconClass, IconButton } from './ui/tip';
@@ -113,8 +114,9 @@ function Tile({ home, finder, onOpen }: { home: Home; finder: string; onOpen: (h
         )}
       </span>
       <span className="mt-2 line-clamp-2 leading-tight font-semibold tracking-[-0.01em]">{home.title}</span>
+      {place(home) && <span className="mt-0.5 line-clamp-1 text-sm">{place(home)}</span>}
       <span className="mt-0.5 line-clamp-2 text-[13px] text-muted-foreground">
-        {[home.rating && `★ ${stars(home.rating)}`, sizes(home) || where(home)].filter(Boolean).join(' · ')}
+        {[home.rating && `★ ${stars(home.rating)}`, sizes(home)].filter(Boolean).join(' · ')}
       </span>
       {finder && <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">{finder}</span>}
     </button>
@@ -134,9 +136,10 @@ function Loading() {
 /** A link that didn't work out: ask for a name, or offer another go. */
 function NeedsHand({ item, imports }: { item: Import; imports: Imports }) {
   const [title, setTitle] = useState(item.guess);
+  const [area, setArea] = useState('');
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (title.trim()) imports.retry(item, title.trim());
+    if (title.trim()) imports.retry(item, { title: title.trim(), area: area.trim() || undefined });
   };
   return (
     <div className="rounded-2xl border bg-card p-3.5">
@@ -150,14 +153,22 @@ function NeedsHand({ item, imports }: { item: Import; imports: Imports }) {
         </IconButton>
       </div>
       {item.status === 'needs_name' ? (
-        <form className="mt-3 flex gap-2" onSubmit={submit}>
+        <form className="mt-3 flex flex-wrap gap-2" onSubmit={submit}>
           <Input
-            className="h-11"
+            className="h-11 min-w-48 flex-[2]"
             value={title}
             maxLength={LIMITS.title}
             placeholder="Cabin with the big deck"
             aria-label="Name for this home"
             onChange={(event) => setTitle(event.target.value)}
+          />
+          <Input
+            className="h-11 min-w-36 flex-1"
+            value={area}
+            maxLength={LIMITS.area}
+            placeholder="Part of town"
+            aria-label="Part of town, if you know it"
+            onChange={(event) => setArea(event.target.value)}
           />
           <Button type="submit" variant="primary" size="md" disabled={!title.trim()}>
             Add

@@ -27,9 +27,31 @@
   --brand-foreground: #1c0800;
   --brand-ink: #c43a06;
   --faint: #8e8e97;
-  --lift: 0 14px 28px -20px rgb(0 0 0 / 0.4), 0 1px 4px rgb(0 0 0 / 0.05);
+  --lift: 0 28px 48px -32px rgb(0 0 0 / 0.38), 0 2px 6px rgb(0 0 0 / 0.04);
   --soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --spring: cubic-bezier(0.3, 1.25, 0.5, 1);
+  /* The map */
+  --map-land: #ebedef;
+  --map-water: #c5dbe7;
+  --map-green: #d6e5d2;
+  --map-sand: #f1e7d1;
+  --map-street: #f8f9fa;
+  --map-road: #ffffff;
+  --map-highway: #ffffff;
+  --map-casing: #d0d4d9;
+  --map-name: #56565e;
+  --map-town: #1d1d22;
+  --map-water-name: #4f7a92;
+  --map-green-name: #4c7147;
+  --edge: rgb(0 0 0 / 0.07);
   color-scheme: light;
+}
+
+/* A real spring, where the browser can draw one. */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring: linear(0, 0.013 0.9%, 0.054 2%, 0.121 3.3%, 0.499 9%, 0.696 12.5%, 0.846 16.2%, 0.949 20.3%, 0.985 22.6%, 1.012 25.2%, 1.029 28.2%, 1.037 31.7%, 1.035 38.4%, 1.012 52.5%, 1.003 62.9%, 0.999 76.5%, 1);
+  }
 }
 
 [data-theme='dark'] {
@@ -54,6 +76,19 @@
   --brand-ink: #ff8159;
   --faint: #74747d;
   --lift: 0 24px 60px -20px rgb(0 0 0 / 0.9);
+  --map-land: #17171a;
+  --map-water: #0c2d3d;
+  --map-green: #15281c;
+  --map-sand: #2a2519;
+  --map-street: #26262b;
+  --map-road: #33333a;
+  --map-highway: #4b4b54;
+  --map-casing: #17171a;
+  --map-name: #a5a5ae;
+  --map-town: #ececf1;
+  --map-water-name: #6097b2;
+  --map-green-name: #6a9a76;
+  --edge: rgb(255 255 255 / 0.08);
   color-scheme: dark;
 }
 
@@ -209,6 +244,29 @@
   66%, 78% { opacity: 1; }
 }
 
+/* Airbnb's own card. On its page it sits 32px from the edges: a 4:3 photo, then 101px of words. */
+.embed {
+  position: relative;
+  width: min(386px, 100%);
+  overflow: hidden;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--edge), 0 14px 28px -16px rgb(0 0 0 / 0.35);
+}
+.embed::before {
+  content: '';
+  display: block;
+  padding-bottom: calc(75% + 101px);
+}
+.embed iframe {
+  position: absolute;
+  left: -32px;
+  top: -32px;
+  width: calc(100% + 64px);
+  height: calc(100% + 64px);
+  border: 0;
+}
+
 /* The deck */
 .stack {
   position: relative;
@@ -217,23 +275,38 @@
   width: 100%;
   max-width: 460px;
   margin: 8px 0 14px;
+  container-type: size;
 }
+
+/* How far the next card has come up to take the top one's place. Only that card needs to know. */
+@property --pull {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+/*
+ * A card is three tiles in a tray: a big one, a small one, and the words. The photo starts big and
+ * the map small. They swap by trading classes, and the sizes below do the moving.
+ */
 .swipe {
+  --tray: 8px;
+  --gap: 8px;
+  --side: clamp(100px, 37cqw, 168px);
+  --foot: clamp(190px, 35.5cqh, 260px);
+  --round: 32px;
   position: absolute;
   inset: 0;
-  display: flex;
-  flex-direction: column;
   background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 24px;
+  border-radius: var(--round);
   overflow: hidden;
-  box-shadow: var(--lift);
+  box-shadow: 0 0 0 1px var(--border), var(--lift);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   transform-origin: 50% 100%;
-  transition: transform 0.34s var(--soft), opacity 0.3s;
+  transition: transform 0.5s var(--spring), opacity 0.3s;
   will-change: transform;
 }
 .swipe.at-0 {
@@ -242,21 +315,19 @@
 }
 .swipe.at-1 {
   z-index: 2;
-  transform: translateY(calc(9px * (1 - var(--pull, 0)))) scale(calc(0.955 + 0.045 * var(--pull, 0)));
+  /* Low enough to see its edge, not so low that you see what's on it. */
+  transform: translateY(calc(7.5px * (1 - var(--pull, 0)))) scale(calc(0.955 + 0.045 * var(--pull, 0)));
 }
 .swipe.at-2 {
   z-index: 1;
-  transform: translateY(17px) scale(0.91);
-}
-.swipe.at-1,
-.swipe.at-2 {
-  box-shadow: none;
-}
-.swipe.at-1 .swipe-body {
-  opacity: 0.55;
+  transform: translateY(15px) scale(0.91);
 }
 .swipe.at-2 > * {
   visibility: hidden;
+}
+.swipe.at-1,
+.swipe.at-2 {
+  box-shadow: 0 0 0 1px var(--border);
 }
 .stack[data-dragging] .at-0 {
   transition: none;
@@ -269,70 +340,327 @@
   z-index: 4;
   pointer-events: none;
 }
-.swipe-photo {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  background: var(--muted);
-  overflow: hidden;
-}
-.swipe-photo > img {
+
+.tile {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  pointer-events: none;
+  overflow: hidden;
+  /* Round enough to run parallel to the card's own corners. */
+  border-radius: calc(var(--round) - var(--tray));
+  background: var(--muted);
+  transition: top 0.46s var(--soft), left 0.46s var(--soft), width 0.46s var(--soft), height 0.46s var(--soft);
 }
-.swipe-photo::after {
+.tile::after {
   content: '';
   position: absolute;
-  inset: 0 0 auto;
-  height: 64px;
-  background: linear-gradient(rgb(0 0 0 / 0.38), transparent);
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--edge);
   pointer-events: none;
 }
-.swipe-photo[data-empty] {
+.tile.big,
+.tint {
+  top: var(--tray);
+  left: var(--tray);
+  width: calc(100% - 2 * var(--tray));
+  height: calc(100% - 2 * var(--tray) - var(--gap) - var(--foot));
+}
+.tile.small {
+  top: calc(100% - var(--tray) - var(--foot));
+  left: calc(100% - var(--tray) - var(--side));
+  width: var(--side);
+  height: var(--foot);
+  cursor: pointer;
+}
+
+.shots img {
+  pointer-events: none;
+}
+/* No photos, so Airbnb's card goes in the middle, as big as fits. */
+.shots[data-empty] {
+  container-type: size;
+}
+.shots .embed {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: min(386px, 100cqw - 40px, (100cqh - 141px) / 0.75);
+  pointer-events: none;
+}
+@container (min-width: 560px) and (min-height: 560px) {
+  .shots .embed {
+    scale: 1.3;
+  }
+}
+/* Too short for its words, so shrink all of it together. */
+@container (max-height: 300px) {
+  .shots .embed {
+    width: 232px;
+    scale: 0.78;
+  }
+}
+@container (max-height: 230px) {
+  .shots .embed {
+    scale: 0.66;
+  }
+}
+.shots .arrive,
+.more .arrive {
+  animation: fade 0.26s both;
+}
+.bars {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  gap: 4px;
+  padding: 12px 18px 30px;
+  background: linear-gradient(rgb(0 0 0 / 0.3), transparent);
+  transition: opacity 0.2s;
+}
+.bars i {
+  flex: 1;
+  height: 3px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.42);
+  transition: background 0.2s;
+}
+.bars i[data-on] {
   background: #fff;
 }
-.swipe-photo[data-empty]::after {
+/* What a friend said about it, or just who found it. */
+.say {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  max-width: calc(100% - 20px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 5px 14px 5px 6px;
+  border-radius: 17px;
+  color: #fff;
+  /* No blur behind it. That has to be worked out again for every frame the card moves. */
+  background: rgb(18 18 20 / 0.74);
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.18);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+  transition: opacity 0.2s;
+}
+.say > span:only-child {
+  padding-left: 8px;
+}
+.say b {
+  flex: none;
+  align-self: flex-start;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  color: #09090b;
+  font-size: 12px;
+  font-weight: 600;
+}
+.arrow {
+  position: absolute;
+  top: 50%;
+  margin-top: -20px;
+  display: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: #09090b;
+  background: rgb(255 255 255 / 0.92);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.18);
+  opacity: 0;
+  transition: opacity 0.18s, transform 0.18s var(--soft);
+}
+.arrow:active {
+  transform: scale(0.92);
+}
+@media (hover: hover) {
+  .arrow {
+    display: grid;
+  }
+  .shots.big:hover .arrow,
+  .arrow:focus-visible {
+    opacity: 1;
+  }
+}
+.shots.small :is(.bars, .say, .arrow) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Sits on the corner of whichever tile is small, and says it can be big. */
+.grow {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% - var(--tray) - var(--foot) + 8px);
+  right: calc(var(--tray) + 8px);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--card) 86%, transparent);
+  box-shadow: 0 0 0 1px var(--edge), 0 1px 4px rgb(0 0 0 / 0.1);
+}
+/* Easier to hit than it looks. */
+.grow::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+
+.more {
   display: none;
 }
+
 .swipe-body {
-  flex: none;
-  padding: 13px 16px;
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: 20px;
+  height: calc(var(--foot) - 22px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
   cursor: pointer;
+}
+.swipe[data-map] .swipe-body {
+  right: calc(var(--tray) + var(--side) + 14px);
+}
+.place {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  /* Room for the tails that the tight line height would cut. */
+  padding-bottom: 3px;
+  margin-bottom: -3px;
+}
+.town {
+  margin-top: 5px;
+  color: var(--muted-foreground);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.eat {
+  margin-top: 1px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.about h2 {
+  font-size: 15px;
+  letter-spacing: -0.012em;
+  line-height: 1.25;
+  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.blurb {
+  display: none;
+}
+.sizes {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  justify-content: start;
+  gap: 1px 16px;
+  margin-top: 5px;
+  font-size: 14px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.sizes b {
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+/* With no map beside them, the words only take the height they need. */
+.swipe:not([data-map]) {
+  --foot: 170px;
+}
+.swipe:not([data-map]) .sizes {
+  display: flex;
+  flex-wrap: wrap;
+}
+/* All we have is what someone typed in. */
+.swipe:not([data-map]):not(:has(.sizes)) {
+  --foot: 122px;
+}
+.swipe:not([data-map]):not(:has(.place)) {
+  --foot: 78px;
+}
+.swipe:not(:has(.place)) .swipe-body {
+  justify-content: center;
+}
+.swipe:not(:has(.place)) .about h2 {
+  font-size: 22px;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+  -webkit-line-clamp: 2;
+}
+
+.tint {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  border-radius: calc(var(--round) - var(--tray));
+}
+.tint.yes {
+  background: linear-gradient(100deg, color-mix(in srgb, var(--brand) 70%, transparent), transparent 78%);
+}
+.tint.no {
+  background: linear-gradient(-100deg, rgb(0 0 0 / 0.7), rgb(0 0 0 / 0.16) 90%);
 }
 .stamp {
   position: absolute;
   z-index: 2;
-  top: 32px;
-  padding: 5px 18px 6px;
-  border-radius: 13px;
-  font-size: 30px;
+  top: 38px;
+  padding: 6px 20px 7px;
+  border-radius: 15px;
+  font-size: 32px;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
   line-height: 1.2;
   opacity: 0;
+  scale: 0.82;
   pointer-events: none;
   white-space: nowrap;
+  box-shadow: 0 10px 30px -8px rgb(0 0 0 / 0.45);
 }
 .stamp.yes {
-  left: 20px;
-  rotate: -12deg;
+  left: 26px;
+  rotate: -10deg;
   background: var(--brand);
   color: var(--brand-foreground);
 }
 .stamp.no {
-  right: 20px;
-  rotate: 12deg;
-  background: rgb(0 0 0 / 0.82);
-  color: #fff;
-  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.85);
+  right: 26px;
+  rotate: 10deg;
+  background: #fff;
+  color: #09090b;
 }
 .stamp.star {
   left: 50%;
-  top: 42%;
+  top: 34%;
   translate: -50% 0;
   display: flex;
   align-items: center;
@@ -340,6 +668,153 @@
   background: var(--brand);
   color: var(--brand-foreground);
 }
+
+/*
+ * The map. The pin is at the middle of the box, and everything is placed from there. Big or small,
+ * it's drawn at the same zoom, so growing it only uncovers more and nothing has to be drawn again.
+ */
+.map {
+  --zoom: 1;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--map-land);
+}
+.swipe .map {
+  --zoom: 0.78;
+}
+.map-world {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+}
+.swipe .map-world {
+  will-change: transform;
+}
+.map-ink,
+.map-names {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  animation: fade 0.5s both;
+}
+.map-ink {
+  transform: scale(calc(var(--zoom) / 4));
+  transform-origin: 0 0;
+}
+.map-names text {
+  transform: translate(calc(var(--x) * var(--zoom) * 1px), calc(var(--y) * var(--zoom) * 1px));
+  animation: fade 0.3s both;
+  font-size: 11px;
+  font-weight: 500;
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: var(--map-name);
+  stroke: var(--map-land);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.map-names [data-kind='big'] {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  fill: var(--map-town);
+}
+.map-names [data-kind='water'] {
+  font-style: italic;
+  fill: var(--map-water-name);
+  stroke: var(--map-water);
+}
+.map-names [data-kind='green'] {
+  fill: var(--map-green-name);
+}
+.map-pin,
+.map-home {
+  position: absolute;
+  border-radius: 50%;
+}
+.map-pin {
+  width: 14px;
+  height: 14px;
+  margin: -7px;
+  background: var(--brand);
+  box-shadow: 0 0 0 3px #fff, 0 3px 10px 1px rgb(0 0 0 / 0.35);
+}
+/* Airbnb only gives a rough spot, so the pin claims a patch and not a doorstep. */
+.map-patch,
+.map-patch::after {
+  position: absolute;
+  inset: -24px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--brand) 20%, transparent);
+}
+.map-patch::after {
+  content: '';
+  inset: 0;
+  opacity: 0;
+}
+.map-home {
+  width: 10px;
+  height: 10px;
+  margin: -5px;
+  background: var(--faint);
+  box-shadow: 0 0 0 2px #fff, 0 1px 4px rgb(0 0 0 / 0.3);
+  transform: translate(calc(var(--x) * var(--zoom) * 1px), calc(var(--y) * var(--zoom) * 1px));
+  transition: width 0.3s var(--soft), height 0.3s var(--soft), margin 0.3s var(--soft);
+}
+.map-home[data-yes] {
+  background: var(--brand);
+}
+.map[data-big] .map-home {
+  width: 34px;
+  height: 34px;
+  margin: -17px;
+}
+.map[data-big] .map-home[data-yes] {
+  box-shadow: 0 0 0 2.5px var(--brand), 0 1px 6px rgb(0 0 0 / 0.35);
+}
+.map-home img {
+  animation: fade 0.3s both;
+}
+.map-credit {
+  position: absolute;
+  left: 10px;
+  bottom: 7px;
+  font-size: 10px;
+  line-height: 1.3;
+  color: var(--map-name);
+  animation: fade 0.3s 0.2s both;
+}
+.map-credit:hover {
+  text-decoration: underline;
+}
+/* The next map waits for the top card to clear the screen, so drawing it never gets in the way of a swipe. */
+.swipe.at-1 .map-world {
+  visibility: visible;
+  transition: visibility 0s 0.45s;
+}
+/* The pin lands when the card does. */
+.swipe.at-1 :is(.map-pin, .map-patch) {
+  scale: 0;
+}
+.swipe.at-0 .map-pin {
+  animation: land 0.55s 0.1s var(--spring) backwards;
+}
+.swipe.at-0 .map-patch {
+  animation: spread 0.6s 0.3s var(--soft) backwards;
+}
+.swipe.at-0 .map-patch::after {
+  animation: ring 1.6s 0.45s var(--soft) 2;
+}
+@keyframes land { from { scale: 0; translate: 0 -28px; } }
+@keyframes spread { from { scale: 0; } }
+@keyframes ring {
+  from { scale: 0.5; opacity: 1; }
+  to { scale: 1.9; opacity: 0; }
+}
+
 .act {
   display: grid;
   place-items: center;
@@ -359,31 +834,250 @@
   opacity: 0.35;
   pointer-events: none;
 }
-@media (max-height: 640px) {
+.keys {
+  display: none;
+}
+/* Short and narrow phones */
+@container (max-height: 520px) {
   .swipe-body {
-    padding: 11px 14px;
+    bottom: 15px;
+    height: calc(var(--foot) - 16px);
   }
-  .swipe-body .tall {
+  .swipe .place {
+    font-size: 24px;
+  }
+  .swipe .about h2 {
+    -webkit-line-clamp: 1;
+  }
+  /* A name that takes two lines gets the room this one had. */
+  .swipe .place[data-long] ~ .eat {
     display: none;
+  }
+}
+@container (max-width: 340px) {
+  .swipe .place {
+    font-size: 23px;
+  }
+  .swipe .sizes {
+    gap: 1px 10px;
+    font-size: 13px;
+  }
+}
+/* A phone on its side: photo, words, map. */
+@media (max-height: 480px) and (min-width: 560px) {
+  .stack {
+    max-width: 880px;
+    margin: 4px 0 15px;
+  }
+  .swipe {
+    --side: 25%;
+    --round: 26px;
+  }
+  .tile.big,
+  .tint {
+    width: 43%;
+    height: calc(100% - 2 * var(--tray));
+  }
+  .tile.small {
+    top: var(--tray);
+    height: calc(100% - 2 * var(--tray));
+  }
+  .grow {
+    top: calc(var(--tray) + 8px);
+  }
+  .swipe-body,
+  .swipe[data-map] .swipe-body {
+    left: calc(43% + var(--tray) + 16px);
+    top: 18px;
+    bottom: 16px;
+    height: auto;
   }
 }
 @media (min-width: 900px) and (min-height: 560px) {
   .stack {
-    max-width: 1020px;
-    max-height: 600px;
+    max-width: 1160px;
+    max-height: 660px;
   }
   .swipe {
-    flex-direction: row;
+    --tray: 10px;
+    --gap: 10px;
+    --side: clamp(320px, 35cqw, 400px);
+    --side-top: 42%;
+    --strip: 0px;
+    --round: 36px;
   }
-  .swipe-photo {
-    flex: 1.75;
+  .swipe[data-more] {
+    --strip: calc(clamp(84px, 23cqh, 150px) + var(--gap));
   }
-  .swipe-body {
-    flex: 1;
-    padding: 30px 30px 26px;
+  .tile.big,
+  .tint {
+    width: calc(100% - 2 * var(--tray) - var(--gap) - var(--side));
+    height: calc(100% - 2 * var(--tray) - var(--strip));
+  }
+  .tile.small {
+    top: var(--tray);
+    height: var(--side-top);
+  }
+  .swipe .map {
+    --zoom: 0.96;
+  }
+  .grow {
+    top: calc(var(--tray) + 10px);
+    right: calc(var(--tray) + 10px);
+    width: 32px;
+    height: 32px;
+  }
+  .more {
+    position: absolute;
+    left: var(--tray);
+    bottom: var(--tray);
+    width: calc(100% - 2 * var(--tray) - var(--gap) - var(--side));
+    height: calc(var(--strip) - var(--gap));
     display: flex;
-    flex-direction: column;
+    gap: var(--gap);
+  }
+  .more .tile {
+    position: relative;
+    flex: 1;
+    border-radius: 22px;
+    cursor: pointer;
+  }
+  .more img {
+    transition: transform 0.5s var(--soft);
+  }
+  .more .tile:hover img {
+    transform: scale(1.04);
+  }
+  .bars {
+    padding: 14px 20px 34px;
+  }
+  .say {
+    left: 14px;
+    bottom: 14px;
+  }
+  .swipe-body,
+  .swipe[data-map] .swipe-body {
+    left: calc(100% - var(--tray) - var(--side) + 18px);
+    right: 28px;
+    top: 30px;
+    bottom: 26px;
+    height: auto;
+  }
+  .swipe[data-map] .swipe-body {
+    top: calc(var(--tray) + var(--side-top) + 24px);
+  }
+  .place {
+    font-size: 40px;
+    letter-spacing: -0.042em;
+    line-height: 1;
+  }
+  .town {
+    margin-top: 7px;
+    font-size: 17px;
+  }
+  .eat {
+    margin-top: 2px;
+    font-size: 15px;
+  }
+  .about h2 {
+    font-size: 18px;
+    letter-spacing: -0.018em;
+  }
+  .blurb {
+    margin-top: 8px;
+    font-size: 15px;
+    line-height: 1.42;
+    color: var(--muted-foreground);
+    text-wrap: pretty;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+  .sizes {
+    display: flex;
+    gap: 26px;
+    margin-top: 16px;
+    padding-top: 15px;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .sizes b {
+    display: block;
+    font-size: 21px;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+  }
+  /* One block of words in the middle, instead of two far apart. */
+  .swipe:not([data-map]) .swipe-body {
     justify-content: center;
+    gap: 30px;
+  }
+  .swipe:not([data-map]) .blurb {
+    -webkit-line-clamp: 5;
+  }
+  .swipe:not(:has(.place)) .about h2 {
+    font-size: 32px;
+    letter-spacing: -0.04em;
+  }
+  .stamp {
+    top: 48px;
+    font-size: 40px;
+  }
+  .stamp.yes {
+    left: 44px;
+  }
+  .stamp.no {
+    right: 44px;
+  }
+  .keys {
+    display: flex;
+    gap: 18px;
+    padding-bottom: 14px;
+    font-size: 13px;
+    color: var(--muted-foreground);
+  }
+  .keys kbd {
+    display: inline-grid;
+    place-items: center;
+    min-width: 22px;
+    height: 22px;
+    margin-right: 5px;
+    padding: 0 6px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    border-bottom-width: 2px;
+    background: var(--card);
+    color: var(--foreground);
+    font: 500 12px/1 var(--font-sans);
+  }
+}
+/* Laptop windows that aren't very tall. The description goes first, then the second line of a title. */
+@media (min-width: 900px) and (min-height: 560px) {
+  @container (max-height: 640px) {
+    .swipe .blurb {
+      -webkit-line-clamp: 1;
+    }
+  }
+  @container (max-height: 550px) {
+    .swipe .blurb {
+      display: none;
+    }
+    .swipe .place {
+      font-size: 32px;
+    }
+  }
+  @container (max-height: 500px) {
+    .swipe {
+      --side-top: 35%;
+    }
+    .swipe .about h2 {
+      -webkit-line-clamp: 1;
+    }
+    .swipe .sizes {
+      margin-top: 11px;
+      padding-top: 10px;
+    }
   }
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatStay, isDay, stayDates } from '@/lib/dates';
 import { isId, newId, newTripId } from '@/lib/ids';
-import { applyVote, deckOrder, names, shortlist, standing } from '@/lib/rank';
+import { applyVote, carryOver, deckOrder, names, shortlist, standing } from '@/lib/rank';
 import { NAY, STAR, STAY, type Home, type Trip, type VoteValue } from '@/lib/types';
 import { listing } from './helpers';
 
@@ -105,6 +105,22 @@ describe('ranking', () => {
     expect(undone.homes[1]).toMatchObject({ myVote: 0, votes: null, myVotedAt: null });
     // The trip passed in is left alone.
     expect(t.homes[1]?.myVote).toBe(0);
+  });
+
+  it('keeps the same objects for homes that came back unchanged', () => {
+    const before = trip(['a', 'b'], { one: [STAY, STAY], two: [0, 0] });
+    const answer = (): Trip => ({ ...structuredClone(before), version: 2 });
+    expect(carryOver(before, answer())).toEqual(answer());
+    expect(carryOver(before, answer()).homes).toBe(before.homes);
+
+    const voted = applyVote(answer(), 'two', NAY);
+    const after = carryOver(before, voted);
+    expect(after).toEqual(voted);
+    expect(after.homes[0]).toBe(before.homes[0]);
+    expect(after.homes[1]).toBe(voted.homes[1]);
+
+    const fewer = { ...answer(), homes: answer().homes.slice(1) };
+    expect(carryOver(before, fewer).homes).toEqual([before.homes[1]]);
   });
 
   it('writes names like a sentence', () => {
